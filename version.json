@@ -1,6 +1,6 @@
 {
-  "version": "2.324.0",
+  "version": "2.325.0",
   "date": "2026-12-15",
-  "note": "매물 정보 수정 창 새 모양, 번지로 건물 정보 자동 입력, 대표 사진(로드뷰)",
+  "note": "매물 목록과 나의 매물에 로드뷰 보이기, 수정 창 [로드뷰] 체크, 나의 매물에서 [수정] 클릭",
   "download": "https://drive.google.com/drive/folders/1VfWuTc2wE331XvbGLymE10-bOyHs4pF4"
 }
