@@ -18,7 +18,7 @@
 (function () {
   var KAKAO_JS_KEY = "04fee5ca8c58b6d47d78a373007e8854";
   var MAX = 18, RUN = 2;                 // 그려 두는 수, 한 번에 부르는 수
-  var T = {}, NONE = {}, want = [], busy = 0, client = null, ready = false;
+  var T = {}, NONE = {}, BAD = {}, want = [], busy = 0, client = null, ready = false;
   if (parent === window) return;
   window.addEventListener("message", function (e) {
     var m = e.data && e.data.maemulonRvList;
@@ -39,17 +39,17 @@
   }
   function pump() {
     if (!ready) return;
-    while (busy < RUN) { var w = want.filter(function (x) { return !T[x.k] && !NONE[x.p]; })[0]; if (!w) return; draw(w); }
+    while (busy < RUN) { var w = want.filter(function (x) { return !T[x.k] && !(NONE[x.p] > Date.now()) && !(BAD[x.p] > 2); })[0]; if (!w) return; draw(w); }
   }
   function draw(w) {
     var t = T[w.k] = { el: document.createElement("div"), ok: false, run: true, at: Date.now() }, inner = document.createElement("div"), done = false; busy++;
     t.el.appendChild(inner); place(t, w); document.body.appendChild(t.el);
     function end(ok) { if (done) { if (ok && T[w.k] === t) show(); return; } done = true; busy--; t.run = false; if (ok) show(); else { t.el.remove(); if (T[w.k] === t) delete T[w.k]; } pump(); }
     function show() { t.ok = true; var now = want.filter(function (x) { return x.k === w.k; })[0]; if (now) place(t, now); }
-    setTimeout(function () { if (!done) { done = true; busy--; t.run = false; pump(); } }, 8000);   // 늦으면 다음 줄부터, 늦게 와도 보여 줌
+    setTimeout(function () { if (!done) { done = true; busy--; t.run = false; pump(); } }, 8000); setTimeout(function () { if (!t.ok && T[w.k] === t) { BAD[w.p] = (BAD[w.p] || 0) + 1; t.el.remove(); delete T[w.k]; pump(); } }, 60000);   // 늦으면 다음 줄부터, 늦게 와도 보여 줌
     var pos = new kakao.maps.LatLng(w.lat, w.lng);
     client.getNearestPanoId(pos, 50, function (id) {
-      if (!id) { NONE[w.p] = 1; end(false); if (T[w.k] === t) { t.el.remove(); delete T[w.k]; } return; }
+      if (!id) { NONE[w.p] = Date.now() + 600000; end(false); if (T[w.k] === t) { t.el.remove(); delete T[w.k]; } return; }
       try {
         var rv = new kakao.maps.Roadview(inner); rv.setPanoId(id, pos);
         kakao.maps.event.addListener(rv, "init", function () {
@@ -58,7 +58,7 @@
           rv.setViewpoint({ pan: (Math.atan2(Math.sin(d) * Math.cos(b), Math.cos(a) * Math.sin(b) - Math.sin(a) * Math.cos(b) * Math.cos(d)) / R + 360) % 360, tilt: 0, zoom: -3 });
           end(true);
         });
-      } catch (x) { end(false); }
+      } catch (x) { BAD[w.p] = (BAD[w.p] || 0) + 1; end(false); }
     });
   }
   parent.postMessage({ maemulonRvList: "ready" }, "*");
