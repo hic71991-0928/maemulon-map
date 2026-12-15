@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="robots" content="noindex" />
+<title>매물on 목록 로드뷰</title>
+<!-- 매물ON v2.325 목록의 사진 칸 위에 겹쳐 놓는 투명한 쪽. 카카오 지도를 한 번만 부르고, 화면에 보이는 줄의 로드뷰만 그린다.
+     실시간으로만 보여 주고 저장하지 않는다. 받는 것은 좌표와 놓을 자리뿐(매물 내용은 받지 않음). -->
+<style>
+  html, body { margin: 0; overflow: hidden; background: transparent; }
+  .t { position: absolute; overflow: hidden; border-radius: 4px; visibility: hidden; }
+  .t.on { visibility: visible; background: #e9ece2; }
+  .t > div { width: 400%; height: 400%; transform: scale(.25); transform-origin: 0 0; }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  var KAKAO_JS_KEY = "04fee5ca8c58b6d47d78a373007e8854";
+  var MAX = 18, RUN = 2;                 // 그려 두는 수, 한 번에 부르는 수
+  var T = {}, NONE = {}, want = [], busy = 0, client = null, ready = false;
+  if (parent === window) return;
+  window.addEventListener("message", function (e) {
+    var m = e.data && e.data.maemulonRvList;
+    if (e.source !== parent || !Array.isArray(m)) return;
+    want = m.slice(0, 40).filter(function (x) { return x && isFinite(x.lat) && isFinite(x.lng); }).map(function (x) { return { k: x.lat.toFixed(6) + "," + x.lng.toFixed(6) + "#" + x.n, p: x.lat.toFixed(6) + "," + x.lng.toFixed(6), lat: +x.lat, lng: +x.lng, x: +x.x, y: +x.y, w: +x.w, h: +x.h }; });
+    var on = {}; want.forEach(function (w) { on[w.k] = w; });
+    Object.keys(T).forEach(function (k) { if (on[k]) place(T[k], on[k]); else T[k].el.className = "t"; });
+    trim(on); if (want.length) load(); pump();
+  });
+  function place(t, w) { var s = t.el.style; s.left = w.x + "px"; s.top = w.y + "px"; s.width = w.w + "px"; s.height = w.h + "px"; t.at = Date.now(); t.el.className = t.ok ? "t on" : "t"; }
+  function trim(on) { var K = Object.keys(T).filter(function (k) { return !on[k] && !T[k].run; }).sort(function (a, b) { return T[a].at - T[b].at; }); while (Object.keys(T).length > MAX && K.length) { var k = K.shift(); T[k].el.remove(); delete T[k]; } }
+  function load() {
+    if (load.did) return; load.did = true;
+    var s = document.createElement("script"); s.src = "https://dapi.kakao.com/v2/maps/sdk.js?appkey=" + KAKAO_JS_KEY + "&autoload=false";
+    s.onerror = function () { s.remove(); setTimeout(function () { load.did = false; }, 30000); };
+    s.onload = function () { kakao.maps.load(function () { client = new kakao.maps.RoadviewClient(); ready = true; pump(); }); };
+    document.head.appendChild(s);
+  }
+  function pump() {
+    if (!ready) return;
+    while (busy < RUN) { var w = want.filter(function (x) { return !T[x.k] && !NONE[x.p]; })[0]; if (!w) return; draw(w); }
+  }
+  function draw(w) {
+    var t = T[w.k] = { el: document.createElement("div"), ok: false, run: true, at: Date.now() }, inner = document.createElement("div"), done = false; busy++;
+    t.el.appendChild(inner); place(t, w); document.body.appendChild(t.el);
+    function end(ok) { if (done) { if (ok && T[w.k] === t) show(); return; } done = true; busy--; t.run = false; if (ok) show(); else { t.el.remove(); if (T[w.k] === t) delete T[w.k]; } pump(); }
+    function show() { t.ok = true; var now = want.filter(function (x) { return x.k === w.k; })[0]; if (now) place(t, now); }
+    setTimeout(function () { if (!done) { done = true; busy--; t.run = false; pump(); } }, 8000);   // 늦으면 다음 줄부터, 늦게 와도 보여 줌
+    var pos = new kakao.maps.LatLng(w.lat, w.lng);
+    client.getNearestPanoId(pos, 50, function (id) {
+      if (!id) { NONE[w.p] = 1; end(false); if (T[w.k] === t) { t.el.remove(); delete T[w.k]; } return; }
+      try {
+        var rv = new kakao.maps.Roadview(inner); rv.setPanoId(id, pos);
+        kakao.maps.event.addListener(rv, "init", function () {
+          // 건물 쪽을 바라보게 돌린다
+          var p = rv.getPosition(), R = Math.PI / 180, a = p.getLat() * R, b = w.lat * R, d = (w.lng - p.getLng()) * R;
+          rv.setViewpoint({ pan: (Math.atan2(Math.sin(d) * Math.cos(b), Math.cos(a) * Math.sin(b) - Math.sin(a) * Math.cos(b) * Math.cos(d)) / R + 360) % 360, tilt: 0, zoom: -3 });
+          end(true);
+        });
+      } catch (x) { end(false); }
+    });
+  }
+  parent.postMessage({ maemulonRvList: "ready" }, "*");
+})();
+</script>
+</body>
+</html>
