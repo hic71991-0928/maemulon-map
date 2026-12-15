@@ -1,6 +1,6 @@
 {
-  "version": "2.323.0",
+  "version": "2.324.0",
   "date": "2026-12-15",
-  "note": "매물등급 12개를 새 이름으로 바꿈 — 함께 쓰는 컴퓨터는 모두 새 버전으로 바꿔 주세요",
+  "note": "매물 정보 수정 창 새 모양, 번지로 건물 정보 자동 입력, 대표 사진(로드뷰)",
   "download": "https://drive.google.com/drive/folders/1VfWuTc2wE331XvbGLymE10-bOyHs4pF4"
 }
