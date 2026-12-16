@@ -1,6 +1,6 @@
 {
-  "version": "2.327.0",
-  "date": "2026-12-15",
-  "note": "[고객 관리] 단추: 홈페이지 문의를 목록에서 보고 메모와 상태를 저장",
+  "version": "2.328.0",
+  "date": "2026-12-16",
+  "note": "[중개사 회원 가입] 단추: 가입을 신청하고 승인받으면 사용. 지금 쓰는 아이디와 매물은 그대로",
   "download": "https://drive.google.com/drive/folders/1VfWuTc2wE331XvbGLymE10-bOyHs4pF4"
 }
