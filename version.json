@@ -1,6 +1,6 @@
 {
-  "version": "2.336.0",
+  "version": "2.337.0",
   "date": "2026-12-16",
-  "note": "직원은 가입 신청 없이 사무실 대표가 등록하면 바로 쓸 수 있음. 이미 쓰는 분과 저장한 매물은 그대로",
+  "note": "새로 등록한 직원은 처음 로그인할 때 약관에 한 번 동의함. 이미 쓰는 분과 저장한 매물은 그대로",
   "download": "https://drive.google.com/drive/folders/1VfWuTc2wE331XvbGLymE10-bOyHs4pF4"
 }
