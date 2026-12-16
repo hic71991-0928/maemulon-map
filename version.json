@@ -1,6 +1,6 @@
 {
-  "version": "2.331.0",
+  "version": "2.332.0",
   "date": "2026-12-16",
-  "note": "[매물 정보 수정] 「로드뷰」 체크박스를 오른쪽 끝으로. 저장한 매물은 그대로",
+  "note": "[매물 정보 수정] 타이틀, 기본정보, 건축물정보를 「비고 3」 상자 하나로. 저장한 매물과 엑셀은 그대로",
   "download": "https://drive.google.com/drive/folders/1VfWuTc2wE331XvbGLymE10-bOyHs4pF4"
 }
