@@ -94,7 +94,7 @@
     const s = box.style, old = {}, r = box.getBoundingClientRect(), width = getComputedStyle(box).width;
     PROPS.forEach((p) => { old[p] = [s.getPropertyValue(p), s.getPropertyPriority(p)]; });
     saved.set(box, old);
-    const put = { position: "fixed", left: r.left + "px", top: r.top + "px", right: "auto", bottom: "auto", margin: "0px", width: "min(" + width + ", 100vw)" };
+    const put = { position: "fixed", left: r.left + "px", top: r.top + "px", right: "auto", bottom: "auto", margin: "0px", width: "min(" + (parseFloat(width) + 0.05) + "px, 100vw)" }; // 0.05: 반올림으로 좁아져 글줄이 바뀌는 것 막기
     PROPS.forEach((p) => s.setProperty(p, put[p], "important"));
     closed.observe(box);
   }
