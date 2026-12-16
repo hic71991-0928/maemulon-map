@@ -1,6 +1,6 @@
 {
-  "version": "2.337.0",
-  "date": "2026-12-16",
-  "note": "새로 등록한 직원은 처음 로그인할 때 약관에 한 번 동의함. 이미 쓰는 분과 저장한 매물은 그대로",
+  "version": "2.339.0",
+  "date": "2026-12-17",
+  "note": "회원 가입에서 만 14세 체크 줄을 없애고 약관을 실제와 맞게 고침. 이미 쓰는 분과 저장한 매물은 그대로",
   "download": "https://drive.google.com/drive/folders/1VfWuTc2wE331XvbGLymE10-bOyHs4pF4"
 }
