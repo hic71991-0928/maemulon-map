@@ -159,7 +159,8 @@
       <div class="in1"><input type="tel" id="ph" maxlength="13" autocomplete="off" placeholder="010-1234-5678"><button type="button" class="x" aria-label="전화번호 삭제" hidden>✕</button></div>
     </div>
     <div class="row"><button type="button" class="btn sub" id="ask">인증번호 요청</button></div>
-    <p class="help">☞. 이름과 전화번호는 관리자가 누구인지 확인하는 데만 쓰고 하루 뒤 자동으로 삭제합니다.</p>
+    <p class="help">☞. 이름과 전화번호는 관리자가 누구인지 확인하는 데만 씁니다.</p>
+    <p class="help">☞. 전화번호는 하루 뒤 자동으로 삭제합니다. 이름은 관리자에게 보낸 메일에 남습니다.</p>
     <div class="login">
       <label for="no">인증번호</label>
       <div class="in1"><input type="text" id="no" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="숫자 여섯 자리"><button type="button" class="x" aria-label="인증번호 삭제" hidden>✕</button></div>
@@ -329,7 +330,7 @@
 <button type="button" id="top" hidden>▲ 맨 위로</button>
 <script>
 // 번호는 version.json 하나만 고치면 이 화면에도 자동으로 맞는다(version, date).
-// 인증번호로 받기는 서버 함수 maemulon-code 가 한다. 번호는 사장님 휴대전화로만 가고 이 화면에는 오지 않는다.
+// 인증번호로 받기는 서버 함수 maemulon-code 가 한다. 번호는 사장님 지메일로만 가고 이 화면에는 오지 않는다.
 // 설치 파일은 공개하지 않는 자리에 있고, 서버 함수 maemulon-release 가 승인된 분에게만 60초 동안 열리는 주소를 준다.
 // 비밀번호는 그 함수에 한 번 보내고 파일을 받으면 이 화면에서도 비운다. 저장하지 않는다.
 (function () {
@@ -399,7 +400,7 @@
   $("eye").addEventListener("click", () => { show(pw.type === "password"); pw.focus(); });
   get.addEventListener("click", go);
 
-  // 받는 방법 두 가지: 자기 비밀번호, 인증번호(사장님 휴대전화로 간 번호)
+  // 받는 방법 두 가지: 자기 비밀번호, 인증번호(사장님 지메일로 간 번호)
   const API2 = "https://jrvsltkntahfpzqfcftm.supabase.co/functions/v1/maemulon-code", KEEP = "maemulon-code";
   const way = (w) => {
     document.querySelectorAll("[data-way]").forEach((e) => { e.hidden = e.dataset.way !== w; });
