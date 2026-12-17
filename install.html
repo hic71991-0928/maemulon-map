@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' https://jrvsltkntahfpzqfcftm.supabase.co; base-uri 'none'; form-action 'none'">
 <title>매물ON 새 판 설치 순서</title>
 <style>
   * { box-sizing: border-box; }
@@ -32,6 +34,21 @@
   .pic div { padding: 2px 8px; }
   .pic .on { border: 3px solid #C0392B; border-radius: 6px; background: #fff; font-weight: 700; }
   .pic .in { padding-left: 30px; }
+  .login { display: grid; grid-template-columns: auto minmax(0, 300px); gap: 6px 10px; align-items: center; justify-content: start; margin: 10px 0 8px; }
+  .login label { font-weight: 600; }
+  .in1 { position: relative; }
+  @media (max-width: 480px) { .login { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+  .in1 input { width: 100%; height: 32px; padding: 0 34px 0 10px; border: 1px solid #8FA9D6; border-radius: 6px; background: #fff; color: #1A1E23; font: 16px "Malgun Gothic", sans-serif; }
+  .in1 input::placeholder { font-size: 15px; color: #8A96A5; opacity: 1; }
+  .in1 input::-ms-reveal { display: none; }
+  #pw { padding-right: 92px; }
+  .in1 button { position: absolute; top: 2px; height: 28px; border: 0; border-radius: 5px; background: transparent; color: #44566B; font: 700 14px "Malgun Gothic", sans-serif; cursor: pointer; }
+  .in1 button:hover { background: #EAF1FC; }
+  .x { right: 2px; width: 28px; }
+  #eye { right: 32px; padding: 0 6px; color: #1F4FA8; }
+  .btn:disabled { opacity: .6; cursor: default; }
+  #msg { margin: 6px 0; padding: 6px 12px; border: 1px solid #8FA9D6; border-radius: 8px; background: #EAF1FC; font-weight: 700; }
+  #msg.bad { border-color: #C0392B; background: #FDECEA; color: #B3261E; }
   .foot { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
   #top { position: fixed; right: 14px; bottom: 14px; height: 30px; padding: 0 12px; border: 0; border-radius: 15px; background: #2457B7; color: #fff; font: 700 14px "Malgun Gothic", sans-serif; cursor: pointer; }
   [hidden] { display: none !important; }
@@ -57,12 +74,22 @@
   <section class="step">
     <h2><b>1</b>새 판 파일 받기</h2>
     <ol>
-      <li>아래 [새 판 파일 받기]를 클릭하면 구글 드라이브가 열립니다.</li>
-      <li>「매물on_<span class="v">새 판</span>」으로 시작하는 파일을 마우스 오른쪽 단추로 클릭합니다.</li>
-      <li>[다운로드]를 클릭합니다.</li>
+      <li>평소 매물ON에 로그인하는 아이디와 비밀번호를 입력합니다.</li>
+      <li>[새 판 파일 받기]를 클릭합니다.</li>
+      <li>「매물on_<span class="v">새 판</span>」으로 시작하는 파일이 자동으로 받아집니다.</li>
     </ol>
-    <div class="row"><a class="btn" id="get" target="_blank" rel="noopener">새 판 파일 받기</a></div>
-    <p class="help">☞. 「액세스 권한 필요」가 나오면 매물ON을 보내 준 분에게 알려 주세요.</p>
+    <div class="login">
+      <label for="email">아이디 (이메일)</label>
+      <div class="in1"><input type="email" id="email" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="example@email.com"><button type="button" class="x" aria-label="아이디 삭제" hidden>✕</button></div>
+      <label for="pw">비밀번호</label>
+      <div class="in1"><input type="password" id="pw" maxlength="200" autocomplete="off" placeholder="매물ON 비밀번호"><button type="button" id="eye">보이기</button><button type="button" class="x" aria-label="비밀번호 삭제" hidden>✕</button></div>
+    </div>
+    <div class="row"><button type="button" class="btn" id="get">새 판 파일 받기</button></div>
+    <p id="msg" role="status" hidden></p>
+    <p class="help">☞. 비밀번호는 본인 확인에만 쓰고 저장하지 않습니다.</p>
+    <p class="help">☞. 크롬이 비밀번호를 저장할지 물어도 저장하지 않아도 됩니다.</p>
+    <p class="help">☞. 비밀번호를 잊었으면 매물ON 로그인 창의 [비밀번호를 잊으셨나요?]를 클릭합니다.</p>
+    <p class="help">☞. 메일을 받지 못하면 매물ON을 보내 준 분에게 알려 주세요.</p>
   </section>
 
   <section class="step">
@@ -151,29 +178,64 @@
 </div>
 <button type="button" id="top" hidden>▲ 맨 위로</button>
 <script>
-// 번호와 받는 주소는 version.json 하나만 고치면 이 화면에도 자동으로 맞는다.
-//   version, date : 새 판 번호와 날짜
-//   file          : 구글 드라이브의 새 판 폴더 주소(설치 파일은 이 저장소에 올리지 않는다). 없으면 download를 쓴다
-//   download      : 매물ON 안 [받기]가 여는 주소 = 이 화면
+// 번호는 version.json 하나만 고치면 이 화면에도 자동으로 맞는다(version, date).
+// 설치 파일은 공개하지 않는 자리에 있고, 서버 함수 maemulon-release 가 승인된 분에게만 60초 동안 열리는 주소를 준다.
+// 비밀번호는 그 함수에 한 번 보내고 파일을 받으면 이 화면에서도 비운다. 저장하지 않는다.
 (function () {
-  const $ = (id) => document.getElementById(id), get = $("get"), info = $("info");
+  const $ = (id) => document.getElementById(id), get = $("get"), info = $("info"), email = $("email"), pw = $("pw"), msg = $("msg");
+  const API = "https://jrvsltkntahfpzqfcftm.supabase.co/functions/v1/maemulon-release";
   const fail = () => { info.textContent = "☞. 새 판 번호를 읽지 못했습니다. 인터넷을 확인하고 이 화면을 새로 고침하세요."; document.querySelectorAll(".step").forEach((e) => { e.hidden = true; }); };
   fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).then((d) => {
     const v = "v" + String(d.version).replace(/^v/i, "").replace(/\.0$/, "");
-    const file = d.file || d.download;
-    if (!/^v\d+(\.\d+)+$/.test(v) || !/^https:\/\/drive\.google\.com\//.test(file)) return fail();
+    if (!/^v\d+(\.\d+)+$/.test(v)) return fail();
     document.querySelectorAll(".v").forEach((e) => { e.textContent = v; });
     document.title = "매물ON " + v + " 설치 순서";
     info.textContent = "☞. " + (d.date ? d.date + "에 나온 새 판입니다. " : "") + "1번부터 차례대로 하세요.";
-    get.href = file;
   }).catch(fail);
 
-  // 휴대전화는 보통 링크로 새 탭, 그 밖은 1200×750 작은 창
-  get.addEventListener("click", (e) => {
-    const w = Math.min(1200, screen.availWidth), h = Math.min(750, screen.availHeight);
-    const win = innerWidth >= 600 && window.open(get.href, "_blank", "popup,width=" + w + ",height=" + h + ",left=" + Math.round((screen.availWidth - w) / 2) + ",top=" + Math.round((screen.availHeight - h) / 2));
-    if (win) { e.preventDefault(); win.opener = null; }
+  const SAY = {
+    input: "아이디와 비밀번호를 모두 바르게 입력하세요. 아이디는 이메일 주소입니다.",
+    wrong: "아이디나 비밀번호가 맞지 않습니다. 확인하고 다시 입력하세요.",
+    many: "비밀번호를 여러 번 잘못 입력해 잠시 멈췄습니다. 10분 뒤에 다시 클릭하세요.",
+    wait: "승인된 아이디가 아닙니다. 가입을 신청했으면 승인된 뒤에 받을 수 있습니다. 전에 쓰던 분은 사무실 대표에게 알려 주세요.",
+    stop: "사용이 멈춘 아이디입니다. 매물ON을 보내 준 분에게 알려 주세요.",
+    net: "인터넷에 연결되지 않았습니다. 연결을 확인하고 다시 클릭하세요.",
+    error: "지금은 파일을 받을 수 없습니다. 잠시 뒤에 다시 클릭하세요.",
+  };
+  const say = (t, bad) => { msg.textContent = t; msg.className = bad ? "bad" : ""; msg.hidden = false; };
+  const show = (on) => { pw.type = on ? "text" : "password"; $("eye").textContent = on ? "숨기기" : "보이기"; };
+  const marks = () => [email, pw].forEach((e) => { e.parentNode.querySelector(".x").hidden = !e.value; });
+  [email, pw].forEach((e) => {
+    e.addEventListener("input", marks);
+    e.addEventListener("keydown", (k) => { if (k.key === "Enter" && !k.isComposing) { k.preventDefault(); go(); } });
+    e.parentNode.querySelector(".x").addEventListener("click", () => { e.value = ""; marks(); e.focus(); });
   });
+  $("eye").addEventListener("click", () => { show(pw.type === "password"); pw.focus(); });
+  get.addEventListener("click", go);
+  addEventListener("pagehide", () => { pw.value = ""; });
+
+  async function go() {
+    if (get.disabled) return;
+    const id = email.value.trim(), word = pw.value;
+    if (!/^[^\s@]+@[^\s@]+$/.test(id) || !word) { say(SAY.input, true); (word && !/^[^\s@]+@[^\s@]+$/.test(id) || !id ? email : pw).focus(); return; }
+    get.disabled = true; say("확인하는 중입니다.");
+    let j;
+    try {
+      const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: id, password: word }), cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(45000) });
+      j = await r.json().catch(() => ({ code: "error" }));
+    } catch (e) { j = { code: e.name === "TimeoutError" ? "error" : "net" }; }
+    setTimeout(() => { get.disabled = false; }, j.ok ? 5000 : 0);   // 두 번 클릭해도 안내 글이 바뀌지 않게
+    if (j.ok && String(j.url).startsWith(new URL(API).origin + "/storage/")) {
+      pw.value = ""; show(false); marks();
+      say("v" + j.version + " 파일을 받습니다. 다 받으면 2번으로 내려가세요. 파일이 없으면 10초 뒤에 다시 클릭하세요.");
+      location.href = j.url;
+    } else {
+      say(SAY[j.code] || SAY.error, true);
+      show(false);
+      if (j.code === "wait" || j.code === "stop") { pw.value = ""; marks(); }
+      if (j.code === "wrong") pw.focus();
+    }
+  }
 
   document.querySelectorAll(".copy").forEach((b) => b.addEventListener("click", async () => {
     const t = b.previousElementSibling;
