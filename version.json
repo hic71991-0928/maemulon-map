@@ -1,6 +1,6 @@
 {
-  "version": "2.341.0",
+  "version": "2.342.0",
   "date": "2026-12-17",
-  "note": "설정의 사무실 [수정]을 그 줄 바로 아래에서 고침. 저장한 매물은 그대로",
+  "note": "매물 수정 창에서 중개사 1과 비고 3을 위로, 담당자와 중개사 2를 아래로 옮김. 저장한 매물은 그대로",
   "download": "https://hic71991-0928.github.io/maemulon-map/install.html#update"
 }
