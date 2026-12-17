@@ -49,6 +49,11 @@
   .btn:disabled { opacity: .6; cursor: default; }
   #msg { margin: 6px 0; padding: 6px 12px; border: 1px solid #8FA9D6; border-radius: 8px; background: #EAF1FC; font-weight: 700; }
   #msg.bad { border-color: #C0392B; background: #FDECEA; color: #B3261E; }
+  .two { display: inline-flex; max-width: 100%; margin: 6px 0 8px; border: 1px solid #8FA9D6; border-radius: 8px; overflow: hidden; }
+  .two button { height: 32px; padding: 0 12px; border: 0; background: #EAF1FC; color: #1F4FA8; font: 700 15px "Malgun Gothic", sans-serif; cursor: pointer; }
+  .two button + button { border-left: 1px solid #8FA9D6; }
+  .two button[aria-pressed=true] { background: #2457B7; color: #fff; }
+  @media (max-width: 480px) { .two { display: flex; flex-direction: column; } .two button + button { border-left: 0; border-top: 1px solid #8FA9D6; } }
   .pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
   .pick a { flex: 1 1 220px; padding: 8px 12px; border: 1px solid #8FA9D6; border-radius: 10px; background: #EAF1FC; color: #1F4FA8; text-decoration: none; font-weight: 700; }
   .pick a span { display: block; color: #1A1E23; font-weight: 400; font-size: 15px; }
@@ -67,7 +72,7 @@
 
   <nav class="pick" aria-label="하려는 일 선택">
     <a href="#new" data-go="new">중개사 회원 가입<span>매물ON을 처음 쓰는 사무실 대표</span></a>
-    <a href="#new-get" data-go="new-get">설치 파일 받기<span>승인된 분, 처음 설치하는 컴퓨터</span></a>
+    <a href="#new-get" data-go="new-get">설치 파일 받기<span>처음 설치하는 컴퓨터</span></a>
     <a href="#update" data-go="update">새 버전으로 바꾸기<span>매물ON을 쓰고 있는 컴퓨터</span></a>
   </nav>
   <p class="help" id="choose">☞. 셋 중 하나를 클릭하면 순서가 나옵니다.</p>
@@ -122,6 +127,11 @@
 
   <section class="step" data-m="both" id="getStep" hidden>
     <h2><b></b><span class="w">새 판</span> 파일 받기</h2>
+    <p>둘 중 하나를 선택합니다.</p>
+    <div class="two" role="group" aria-label="파일 받는 방법 선택">
+      <button type="button" id="wayPw" aria-pressed="true">자기 비밀번호로 받기</button><button type="button" id="wayNo" aria-pressed="false">인증번호로 받기</button>
+    </div>
+    <div data-way="pw">
     <ol>
       <li data-m="update">평소 매물ON에 로그인하는 아이디와 비밀번호를 입력합니다.</li>
       <li data-m="new">승인된 아이디와 비밀번호를 입력합니다.</li>
@@ -135,12 +145,40 @@
       <div class="in1"><input type="password" id="pw" maxlength="200" autocomplete="off" placeholder="매물ON 비밀번호"><button type="button" id="eye">보이기</button><button type="button" class="x" aria-label="비밀번호 삭제" hidden>✕</button></div>
     </div>
     <div class="row"><button type="button" class="btn" id="get"><span class="w">새 판</span> 파일 받기</button></div>
+    </div>
+    <div data-way="no" hidden>
+    <ol>
+      <li>이름과 전화번호를 입력하고 [인증번호 요청]을 클릭합니다.</li>
+      <li>매물ON 관리자가 확인하고 전화나 문자로 번호를 알려 드립니다.</li>
+      <li>번호 여섯 자리를 입력하고 [번호로 파일 받기]를 클릭합니다.</li>
+    </ol>
+    <div class="login">
+      <label for="nm">이름</label>
+      <div class="in1"><input type="text" id="nm" maxlength="24" autocomplete="off" spellcheck="false" placeholder="홍길동"><button type="button" class="x" aria-label="이름 삭제" hidden>✕</button></div>
+      <label for="ph">전화번호</label>
+      <div class="in1"><input type="tel" id="ph" maxlength="13" autocomplete="off" placeholder="010-1234-5678"><button type="button" class="x" aria-label="전화번호 삭제" hidden>✕</button></div>
+    </div>
+    <div class="row"><button type="button" class="btn sub" id="ask">인증번호 요청</button></div>
+    <p class="help">☞. 이름과 전화번호는 관리자가 누구인지 확인하는 데만 쓰고 하루 뒤 자동으로 삭제합니다.</p>
+    <div class="login">
+      <label for="no">인증번호</label>
+      <div class="in1"><input type="text" id="no" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="숫자 여섯 자리"><button type="button" class="x" aria-label="인증번호 삭제" hidden>✕</button></div>
+    </div>
+    <div class="row"><button type="button" class="btn" id="getNo">번호로 파일 받기</button></div>
+    </div>
     <p id="msg" role="status" hidden></p>
+    <div data-way="pw">
     <p class="help">☞. 비밀번호는 본인 확인에만 쓰고 저장하지 않습니다.</p>
     <p class="help">☞. 크롬이 비밀번호를 저장할지 물어도 저장하지 않아도 됩니다.</p>
     <p class="help" data-m="update">☞. 비밀번호를 잊었으면 매물ON 로그인 창의 [비밀번호를 잊으셨나요?]를 클릭합니다.</p>
     <p class="help" data-m="new">☞. 비밀번호를 잊었으면 2번의 [신청 상태 확인]을 클릭한 뒤 [비밀번호를 잊으셨나요?]를 클릭합니다.</p>
-    <p class="help" data-m="update">☞. 메일을 받지 못하면 매물ON을 보내 준 분에게 알려 주세요.</p>
+    <p class="help" data-m="update">☞. 메일을 받지 못하면 [인증번호로 받기]를 클릭합니다.</p>
+    </div>
+    <div data-way="no" hidden>
+    <p class="help">☞. 번호는 요청한 때부터 30분 동안 한 번만 쓸 수 있습니다. 다른 사람에게 알려 주지 마세요.</p>
+    <p class="help">☞. 번호를 요청한 이 화면에서 입력합니다. 화면을 닫았거나 30분이 지나면 다시 요청하세요.</p>
+    <p class="help" data-m="new">☞. 파일을 받아도 매물ON에 로그인하려면 가입 승인이 필요합니다.</p>
+    </div>
   </section>
 
   <section class="step" data-m="both" hidden>
@@ -291,6 +329,7 @@
 <button type="button" id="top" hidden>▲ 맨 위로</button>
 <script>
 // 번호는 version.json 하나만 고치면 이 화면에도 자동으로 맞는다(version, date).
+// 인증번호로 받기는 서버 함수 maemulon-code 가 한다. 번호는 사장님 휴대전화로만 가고 이 화면에는 오지 않는다.
 // 설치 파일은 공개하지 않는 자리에 있고, 서버 함수 maemulon-release 가 승인된 분에게만 60초 동안 열리는 주소를 준다.
 // 비밀번호는 그 함수에 한 번 보내고 파일을 받으면 이 화면에서도 비운다. 저장하지 않는다.
 (function () {
@@ -350,14 +389,82 @@
   };
   const say = (t, bad) => { msg.textContent = t; msg.className = bad ? "bad" : ""; msg.hidden = false; };
   const show = (on) => { pw.type = on ? "text" : "password"; $("eye").textContent = on ? "숨기기" : "보이기"; };
-  const marks = () => [email, pw].forEach((e) => { e.parentNode.querySelector(".x").hidden = !e.value; });
-  [email, pw].forEach((e) => {
+  const nm = $("nm"), ph = $("ph"), no = $("no"), all = [email, pw, nm, ph, no];
+  const marks = () => all.forEach((e) => { e.parentNode.querySelector(".x").hidden = !e.value; });
+  all.forEach((e) => {
     e.addEventListener("input", marks);
-    e.addEventListener("keydown", (k) => { if (k.key === "Enter" && !k.isComposing) { k.preventDefault(); go(); } });
+    e.addEventListener("keydown", (k) => { if (k.key === "Enter" && !k.isComposing) { k.preventDefault(); (e === no ? goNo : e === nm || e === ph ? ask : go)(); } });
     e.parentNode.querySelector(".x").addEventListener("click", () => { e.value = ""; marks(); e.focus(); });
   });
   $("eye").addEventListener("click", () => { show(pw.type === "password"); pw.focus(); });
   get.addEventListener("click", go);
+
+  // 받는 방법 두 가지: 자기 비밀번호, 인증번호(사장님 휴대전화로 간 번호)
+  const API2 = "https://jrvsltkntahfpzqfcftm.supabase.co/functions/v1/maemulon-code", KEEP = "maemulon-code";
+  const way = (w) => {
+    document.querySelectorAll("[data-way]").forEach((e) => { e.hidden = e.dataset.way !== w; });
+    $("wayPw").setAttribute("aria-pressed", w === "pw"); $("wayNo").setAttribute("aria-pressed", w === "no");
+    msg.hidden = true;
+  };
+  $("wayPw").addEventListener("click", () => way("pw"));
+  $("wayNo").addEventListener("click", () => way("no"));
+  const SAY2 = {
+    name: "이름을 바르게 입력하세요. 한글은 다섯 자까지 쓸 수 있습니다.",
+    phone: "전화번호를 바르게 입력하세요. 예: 010-1234-5678",
+    input: "인증번호 숫자 여섯 자리를 입력하세요.",
+    soon: "요청이 많아 잠시 멈췄습니다. 30분 뒤에 다시 요청하세요. 이미 받은 번호는 쓸 수 있습니다.",
+    day: "오늘 요청할 수 있는 횟수를 넘었습니다. 하루 뒤에 다시 요청하거나 [자기 비밀번호로 받기]를 클릭하세요.",
+    full: "오늘은 인증번호 요청이 모두 찼습니다. 하루 뒤에 다시 요청하거나 [자기 비밀번호로 받기]를 클릭하세요.",
+    bad: "인증번호가 맞지 않습니다. 확인하고 다시 입력하세요. 5번 틀리면 새로 요청해야 합니다.",
+    dead: "인증번호를 5번 잘못 입력했습니다. [인증번호 요청]을 다시 클릭하세요.",
+    late: "30분이 지난 번호입니다. [인증번호 요청]을 다시 클릭하세요.",
+    used: "이미 쓴 번호입니다. 파일을 다시 받으려면 [인증번호 요청]을 다시 클릭하세요.",
+    none: "요청을 찾을 수 없습니다. [인증번호 요청]을 먼저 클릭하세요.",
+    net: "인터넷에 연결되지 않았습니다. 연결을 확인하고 다시 클릭하세요.",
+    error: "지금은 할 수 없습니다. 잠시 뒤에 다시 클릭하세요.",
+  };
+  async function call(body) {
+    try {
+      const r = await fetch(API2, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(45000) });
+      return await r.json().catch(() => ({ code: "error" }));
+    } catch (e) { return { code: e.name === "TimeoutError" ? "error" : "net" }; }
+  }
+  // 요청 표시(사람 정보 아님)만 이 창에 남긴다. 새로 고침해도 번호를 입력할 수 있다
+  let asked = ""; try { asked = sessionStorage.getItem(KEEP) || ""; } catch (e) { /* 없어도 됨 */ }
+  const keep = (v) => { asked = v; try { v ? sessionStorage.setItem(KEEP, v) : sessionStorage.removeItem(KEEP); } catch (e) { /* 없어도 됨 */ } };
+  async function ask() {
+    const b = $("ask");
+    if (b.disabled) return;
+    const name = nm.value.trim(), phone = ph.value.replace(/[\s-]/g, "");
+    if (!name) { say(SAY2.name, true); nm.focus(); return; }
+    if (!/^0\d{8,10}$/.test(phone)) { say(SAY2.phone, true); ph.focus(); return; }
+    b.disabled = true; say("요청하는 중입니다.");
+    const j = await call({ op: "ask", name, phone, prev: asked || undefined });
+    setTimeout(() => { b.disabled = false; }, j.ok ? 30000 : 0);   // 두 번 요청하지 않게
+    if (j.ok && j.id) { const again = !!asked; keep(j.id); no.value = ""; marks(); say(again ? "다시 요청했습니다. 앞에 받은 번호는 쓸 수 없습니다. 새 번호를 받으면 입력하세요." : "요청했습니다. 관리자가 번호를 알려 드리면 인증번호에 입력하세요. 이 화면을 닫지 마세요."); no.focus(); return; }
+    say(SAY2[j.code] || SAY2.error, true);
+    if (j.code === "name") nm.focus(); else if (j.code === "phone") ph.focus();
+  }
+  async function goNo() {
+    const b = $("getNo"), code = no.value.replace(/\s/g, "");
+    if (b.disabled) return;
+    if (!asked) { say(SAY2.none, true); (nm.value ? $("ask") : nm).focus(); return; }
+    if (!/^\d{6}$/.test(code)) { say(SAY2.input, true); no.focus(); return; }
+    b.disabled = true; say("확인하는 중입니다.");
+    const j = await call({ op: "get", id: asked, code });
+    b.disabled = false;
+    if (j.ok && String(j.url).startsWith(new URL(API2).origin + "/storage/")) {
+      keep(""); [nm, ph, no].forEach((e) => { e.value = ""; }); marks(); $("ask").disabled = false;
+      say("v" + j.version + " 파일을 받습니다. 다 받으면 " + next + "번으로 내려가세요.");
+      location.href = j.url;
+      return;
+    }
+    say(SAY2[j.code] || SAY2.error, true);
+    if (["dead", "late", "used", "none"].includes(j.code)) { keep(""); no.value = ""; marks(); $("ask").disabled = false; } else no.focus();
+  }
+  $("ask").addEventListener("click", ask);
+  $("getNo").addEventListener("click", goNo);
+  if (asked) way("no");
   addEventListener("pagehide", () => { pw.value = ""; });
 
   async function go() {
