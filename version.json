@@ -1,6 +1,7 @@
 {
-  "version": "2.339.0",
+  "version": "2.340.0",
   "date": "2026-12-17",
-  "note": "회원 가입에서 만 14세 체크 줄을 없애고 약관을 실제와 맞게 고침. 이미 쓰는 분과 저장한 매물은 그대로",
-  "download": "https://drive.google.com/drive/folders/1VfWuTc2wE331XvbGLymE10-bOyHs4pF4"
+  "note": "새 버전 알림 옆에 [설치 순서] 단추를 더함. 저장한 매물은 그대로",
+  "download": "https://hic71991-0928.github.io/maemulon-map/install.html",
+  "file": "https://drive.google.com/drive/folders/1-kbKhV7IsFjPncTWIw4dpewbDWEU9-Q-"
 }
