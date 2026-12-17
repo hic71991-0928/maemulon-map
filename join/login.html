@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob:; style-src 'unsafe-inline'; script-src 'self'; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://jrvsltkntahfpzqfcftm.supabase.co; base-uri 'none'; form-action 'none'">
+<title>매물ON 로그인 창</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--card:#FFFEFB;--band:#E2E6D3;--line:#B7BEAC;--line2:#9CA690;--fg:#1A1E23;--help:#44566B;--olive2:#3F5139;--red:#D0201B;--font:"Pretendard","Malgun Gothic","맑은 고딕",system-ui,sans-serif}
+body{margin:0;max-width:500px;background:var(--card);color:var(--fg);font:400 16px/1.5 var(--font);word-break:keep-all}
+button,input{font-family:var(--font);color:var(--fg)}button{cursor:pointer}button:disabled{opacity:.55;cursor:default}
+:is(button,input):focus-visible{outline:3px solid #FFD36B;outline-offset:1px}
+h1,p{margin:0}[hidden]{display:none!important}
+.head{display:flex;align-items:center;gap:8px;background:var(--band);padding:8px 14px;min-height:48px}
+.head h1{font-size:17.5px;font-weight:600;margin-right:auto}
+.x{width:32px;height:32px;border:1px solid var(--line2);border-radius:8px;background:#fff;font-size:18px}
+.body{padding:14px 16px 18px}
+.help{font-size:15px;color:var(--help)}
+label{display:block;margin:12px 0 4px;font-weight:600}
+.in{position:relative}
+.in input{width:100%;height:32px;padding:0 34px 0 10px;border:1px solid var(--line2);border-radius:8px;background:#fff;font-size:16px}
+.in input::placeholder{font-size:15px;color:#8A96A5;opacity:1}.in input::-ms-reveal{display:none}
+#pw{padding-right:92px}
+.in button{position:absolute;top:2px;height:28px;border:0;border-radius:6px;background:transparent;font-size:14px;font-weight:500}.in button:hover{background:#F6EDDC}
+.in .del{right:2px;width:28px}#eye{right:32px;padding:0 6px}
+.row{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin:16px 0 8px}
+.btn{min-height:32px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;background:#fff;font-size:15px;font-weight:500}
+.btn:hover{background:#F6EDDC}.btn.main{background:var(--olive2);border-color:var(--olive2);color:#fff}.btn.main:hover{background:#4D6246}.btn.red{color:var(--red);border-color:#E3B5AE}
+.btn.left{margin-right:auto}
+#msg{margin-top:10px;white-space:pre-line}#msg.err{color:var(--red)}#msg.ok{color:#22633F;font-weight:600}
+#jsTitle{font-size:21px;font-weight:700}#jsTitle.no{color:var(--red)}#jsTitle.ok{color:#22633F}#jsTitle.wait{color:#C85A12}
+#jsText{margin-top:6px;white-space:pre-line}
+</style>
+</head>
+<body>
+<div class="head"><h1 id="h">매물ON 로그인 창</h1><button type="button" class="x" id="btnX" aria-label="닫기">×</button></div>
+<div class="body">
+  <div id="form">
+    <p class="help">☞. 가입을 신청한 분이 승인되었는지 확인하는 창입니다.</p>
+    <label for="email">아이디 (이메일)</label>
+    <div class="in"><input type="email" id="email" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="example@email.com"><button type="button" class="del" aria-label="아이디 삭제" hidden>✕</button></div>
+    <label for="pw">비밀번호</label>
+    <div class="in"><input type="password" id="pw" maxlength="64" autocomplete="off" placeholder="가입할 때 정한 비밀번호"><button type="button" id="eye">보이기</button><button type="button" class="del" aria-label="비밀번호 삭제" hidden>✕</button></div>
+    <div class="row"><button type="button" class="btn left" id="btnForgot">비밀번호를 잊으셨나요?</button><button type="button" class="btn" id="btnJoin">중개사 회원 가입</button><button type="button" class="btn main" id="btnLogin">로그인</button></div>
+    <p class="help">☞. 직원은 사무실 대표가 등록해 드립니다.</p>
+    <p class="help">☞. 비밀번호는 저장하지 않습니다.</p>
+  </div>
+  <div id="joinState" hidden>
+    <div id="jsTitle"></div>
+    <p id="jsText"></p>
+    <div class="row"><button type="button" class="btn left" id="jsBack">← 돌아가기</button><button type="button" class="btn red" id="jsCancel">신청 취소</button><button type="button" class="btn" id="jsCheck">다시 확인</button><button type="button" class="btn main" id="jsGo"></button></div>
+  </div>
+  <div id="forgotBox" hidden>
+    <label for="femail">아이디 (이메일)</label>
+    <div class="in"><input type="email" id="femail" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="example@email.com"><button type="button" class="del" aria-label="아이디 삭제" hidden>✕</button></div>
+    <div class="row"><button type="button" class="btn left" id="btnBack">← 돌아가기</button><button type="button" class="btn main" id="btnSend">비밀번호 새로 정하기 메일 보내기</button></div>
+    <p class="help">☞. 메일 속 링크를 클릭해 새 비밀번호를 정합니다.</p>
+    <p class="help">☞. 메일이 없으면 스팸함을 확인하세요.</p>
+  </div>
+  <div id="msg" role="status"></div>
+</div>
+<script src="home.js?v=b5cf3eb1"></script>
+<script src="join-api.js?v=7733dc0e"></script>
+<script src="login.js?v=584d45ca"></script>
+</body>
+</html>

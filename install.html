@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' https://jrvsltkntahfpzqfcftm.supabase.co; base-uri 'none'; form-action 'none'">
-<title>매물ON 새 판 설치 순서</title>
+<title>매물ON 설치 순서</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; background: #F9F8F2; color: #1A1E23; font-size: 16px; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
@@ -49,6 +49,12 @@
   .btn:disabled { opacity: .6; cursor: default; }
   #msg { margin: 6px 0; padding: 6px 12px; border: 1px solid #8FA9D6; border-radius: 8px; background: #EAF1FC; font-weight: 700; }
   #msg.bad { border-color: #C0392B; background: #FDECEA; color: #B3261E; }
+  .pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  .pick a { flex: 1 1 220px; padding: 8px 12px; border: 1px solid #8FA9D6; border-radius: 10px; background: #EAF1FC; color: #1F4FA8; text-decoration: none; font-weight: 700; }
+  .pick a span { display: block; color: #1A1E23; font-weight: 400; font-size: 15px; }
+  .pick a:hover { background: #DCE8FA; }
+  .pick a.on { background: #2457B7; border-color: #2457B7; color: #fff; }
+  .pick a.on span { color: #fff; }
   .foot { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
   #top { position: fixed; right: 14px; bottom: 14px; height: 30px; padding: 0 12px; border: 0; border-radius: 15px; background: #2457B7; color: #fff; font: 700 14px "Malgun Gothic", sans-serif; cursor: pointer; }
   [hidden] { display: none !important; }
@@ -59,23 +65,67 @@
   <h1>매물ON <span class="v">새 판</span> 설치 순서</h1>
   <p class="help" id="info">☞. 새 판 번호를 확인하는 중입니다.</p>
 
-  <div class="warn">
+  <nav class="pick" aria-label="하려는 일 선택">
+    <a href="#new" data-go="new">중개사 회원 가입<span>매물ON을 처음 쓰는 사무실 대표</span></a>
+    <a href="#new-get" data-go="new-get">설치 파일 받기<span>승인된 분, 처음 설치하는 컴퓨터</span></a>
+    <a href="#update" data-go="update">새 버전으로 바꾸기<span>매물ON을 쓰고 있는 컴퓨터</span></a>
+  </nav>
+  <p class="help" id="choose">☞. 셋 중 하나를 클릭하면 순서가 나옵니다.</p>
+
+  <div class="warn" data-m="new" hidden>
+    <strong>이 컴퓨터에서 매물ON을 쓰고 있으면 여기서 하지 마세요.</strong>
+    <p>위의 [새 버전으로 바꾸기]를 클릭하세요. 새로 설치하면 저장한 매물이 보이지 않을 수 있습니다.</p>
+  </div>
+  <div class="ok" data-m="new" hidden>
+    <p>매물ON은 컴퓨터의 크롬에서 씁니다. 엣지나 웨일에서 보고 있으면 이 화면을 크롬에서 다시 여세요.</p>
+    <p>휴대전화에는 설치할 수 없습니다.</p>
+    <p>가입한 뒤 관리자가 승인하면 설치 파일을 받을 수 있습니다.</p>
+    <p>매물ON을 쓸 컴퓨터마다 한 번씩 설치합니다. 가입은 한 번만 합니다.</p>
+  </div>
+
+  <div class="warn" data-m="update" hidden>
     <strong>쓰던 매물ON을 크롬에서 삭제하지 마세요.</strong>
     <p>아직 서버에 올라가지 않은 매물이 없어질 수 있습니다.</p>
     <p>크롬이 「삭제할 것을 권장합니다」라고 안내해도 [삭제]를 클릭하지 마세요. 크롬 웹 스토어 밖에서 받은 프로그램에 나오는 안내입니다.</p>
   </div>
 
-  <div class="ok">
+  <div class="ok" data-m="update" hidden>
     <p>이미 승인받은 분은 다시 가입하거나 승인받지 않아도 됩니다.</p>
     <p>순서대로 하면 저장한 매물은 그대로입니다.</p>
     <p>매물ON을 쓰는 컴퓨터마다 한 번씩 설치합니다.</p>
   </div>
 
-  <section class="step">
-    <h2><b>1</b>새 판 파일 받기</h2>
+  <section class="step" data-m="new" hidden>
+    <h2><b></b>중개사 회원 가입</h2>
     <ol>
-      <li>평소 매물ON에 로그인하는 아이디와 비밀번호를 입력합니다.</li>
-      <li>[새 판 파일 받기]를 클릭합니다.</li>
+      <li>사업자등록번호를 준비합니다.</li>
+      <li>아래 [중개사 회원 가입]을 클릭합니다.</li>
+      <li>새로 뜬 창에서 차례대로 입력하고 [가입 신청]을 클릭합니다.</li>
+    </ol>
+    <div class="row"><a class="btn" id="join" href="join/join.html" target="_blank">중개사 회원 가입</a></div>
+    <p class="help">☞. 사무실 대표만 가입합니다. 직원은 가입을 신청하지 않습니다.</p>
+    <p class="help">☞. 직원은 대표가 매물ON [설정]의 [사람추가]로 등록하면 바로 3번부터 합니다.</p>
+  </section>
+
+  <section class="step" data-m="new" hidden>
+    <h2><b></b>승인 확인</h2>
+    <ol>
+      <li>아래 [신청 상태 확인]을 클릭합니다.</li>
+      <li>가입할 때 정한 아이디와 비밀번호로 로그인합니다.</li>
+      <li>「승인됨」이 나오면 3번으로 갑니다.</li>
+    </ol>
+    <div class="row"><a class="btn" id="state" href="join/login.html" target="_blank">신청 상태 확인</a></div>
+    <p class="help">☞. 「승인 대기 중」이면 관리자가 확인할 때까지 기다립니다. 승인되었다고 메일이 가지는 않습니다.</p>
+    <p class="help">☞. 나중에 이 화면을 다시 열어 확인해도 됩니다.</p>
+    <p class="help">☞. 신청을 취소할 때도 이 단추를 클릭합니다.</p>
+  </section>
+
+  <section class="step" data-m="both" id="getStep" hidden>
+    <h2><b></b><span class="w">새 판</span> 파일 받기</h2>
+    <ol>
+      <li data-m="update">평소 매물ON에 로그인하는 아이디와 비밀번호를 입력합니다.</li>
+      <li data-m="new">승인된 아이디와 비밀번호를 입력합니다.</li>
+      <li>[<span class="w">새 판</span> 파일 받기]를 클릭합니다.</li>
       <li>「매물on_<span class="v">새 판</span>」으로 시작하는 파일이 자동으로 받아집니다.</li>
     </ol>
     <div class="login">
@@ -84,16 +134,17 @@
       <label for="pw">비밀번호</label>
       <div class="in1"><input type="password" id="pw" maxlength="200" autocomplete="off" placeholder="매물ON 비밀번호"><button type="button" id="eye">보이기</button><button type="button" class="x" aria-label="비밀번호 삭제" hidden>✕</button></div>
     </div>
-    <div class="row"><button type="button" class="btn" id="get">새 판 파일 받기</button></div>
+    <div class="row"><button type="button" class="btn" id="get"><span class="w">새 판</span> 파일 받기</button></div>
     <p id="msg" role="status" hidden></p>
     <p class="help">☞. 비밀번호는 본인 확인에만 쓰고 저장하지 않습니다.</p>
     <p class="help">☞. 크롬이 비밀번호를 저장할지 물어도 저장하지 않아도 됩니다.</p>
-    <p class="help">☞. 비밀번호를 잊었으면 매물ON 로그인 창의 [비밀번호를 잊으셨나요?]를 클릭합니다.</p>
-    <p class="help">☞. 메일을 받지 못하면 매물ON을 보내 준 분에게 알려 주세요.</p>
+    <p class="help" data-m="update">☞. 비밀번호를 잊었으면 매물ON 로그인 창의 [비밀번호를 잊으셨나요?]를 클릭합니다.</p>
+    <p class="help" data-m="new">☞. 비밀번호를 잊었으면 2번의 [신청 상태 확인]을 클릭한 뒤 [비밀번호를 잊으셨나요?]를 클릭합니다.</p>
+    <p class="help" data-m="update">☞. 메일을 받지 못하면 매물ON을 보내 준 분에게 알려 주세요.</p>
   </section>
 
-  <section class="step">
-    <h2><b>2</b>받은 파일의 압축 풀기</h2>
+  <section class="step" data-m="both" hidden>
+    <h2><b></b>받은 파일의 압축 풀기</h2>
     <ol>
       <li>컴퓨터의 「다운로드」 폴더를 엽니다.</li>
       <li>받은 파일을 마우스 오른쪽 단추로 클릭합니다.</li>
@@ -107,8 +158,8 @@
     </div>
   </section>
 
-  <section class="step">
-    <h2><b>3</b>지금 쓰는 매물ON 폴더에 덮어쓰기</h2>
+  <section class="step" data-m="update" hidden>
+    <h2><b></b>지금 쓰는 매물ON 폴더에 덮어쓰기</h2>
     <p class="help">☞. 다른 폴더에 새로 설치하면 저장한 매물이 보이지 않을 수 있습니다.</p>
     <h3>먼저 백업하기</h3>
     <ol>
@@ -145,8 +196,8 @@
     <p class="help">☞. 덮어쓸지 묻는 창이 나오지 않으면 다른 폴더입니다. 「지금 쓰는 폴더 열기」부터 다시 합니다.</p>
   </section>
 
-  <section class="step">
-    <h2><b>4</b>크롬의 확장 프로그램 화면 열기</h2>
+  <section class="step" data-m="update" hidden>
+    <h2><b></b>크롬의 확장 프로그램 화면 열기</h2>
     <ol>
       <li>아래 [주소 복사]를 클릭합니다.</li>
       <li>평소 쓰는 큰 크롬 창 맨 위의 [+]를 클릭해 새 탭을 엽니다.</li>
@@ -155,16 +206,16 @@
     <div class="row"><code>chrome://extensions</code><button type="button" class="btn sub copy">주소 복사</button></div>
   </section>
 
-  <section class="step">
-    <h2><b>5</b>「매물on」 상자의 ↻ 클릭</h2>
+  <section class="step" data-m="update" hidden>
+    <h2><b></b>「매물on」 상자의 ↻ 클릭</h2>
     <p>열려 있던 매물ON 창은 자동으로 닫힙니다.</p>
     <img src="guide/card-reload.png" width="408" height="216" alt="매물on 상자의 새로고침 단추">
     <p class="help">☞. ↻가 보이지 않으면 오른쪽 위의 [개발자 모드]를 켭니다.</p>
     <p class="help">☞. 옆의 [삭제]는 클릭하지 마세요.</p>
   </section>
 
-  <section class="step">
-    <h2><b>6</b>새 번호 확인</h2>
+  <section class="step" data-m="update" hidden>
+    <h2><b></b>새 번호 확인</h2>
     <ol>
       <li>매물ON을 다시 엽니다.</li>
       <li>맨 위 이름 옆 번호가 <strong class="v">새 번호</strong>이면 설치가 끝났습니다.</li>
@@ -172,6 +223,67 @@
     <div class="pic" role="img" aria-label="매물on 이름 옆에 새 번호가 보이는 그림"><div class="on">매물on <span class="v">새 판</span></div></div>
     <p class="help">☞. 옛 번호가 그대로면 5번의 ↻를 다시 클릭합니다.</p>
     <p class="help">☞. 그래도 그대로면 3번의 「지금 쓰는 폴더 열기」부터 다시 합니다.</p>
+  </section>
+
+  <section class="step" data-m="new" hidden>
+    <h2><b></b>매물ON 폴더를 「문서」에 복사하기</h2>
+    <ol>
+      <li>4번에서 나온 「naver-land-saver-office」 폴더를 마우스 오른쪽 단추로 클릭합니다.</li>
+      <li>[복사]를 클릭합니다.</li>
+      <li>컴퓨터의 「문서」 폴더를 엽니다.</li>
+      <li>빈 곳을 마우스 오른쪽 단추로 클릭하고 [붙여넣기]를 클릭합니다.</li>
+    </ol>
+    <div class="pic" role="img" aria-label="문서 폴더 안에 naver-land-saver-office 폴더가 있는 그림">
+      <div>📁 문서</div>
+      <div class="in"><div class="on">📁 naver-land-saver-office</div></div>
+    </div>
+    <div class="warn">
+      <strong>「문서」에 둔 이 폴더는 삭제하거나 옮기지 마세요.</strong>
+      <p>폴더가 없어지면 매물ON이 열리지 않습니다.</p>
+    </div>
+  </section>
+
+  <section class="step" data-m="new" hidden>
+    <h2><b></b>크롬의 확장 프로그램 화면 열기</h2>
+    <ol>
+      <li>아래 [주소 복사]를 클릭합니다.</li>
+      <li>평소 쓰는 큰 크롬 창 맨 위의 [+]를 클릭해 새 탭을 엽니다.</li>
+      <li>그 탭의 주소 입력란에 붙여 넣고 Enter 키를 칩니다.</li>
+      <li>오른쪽 위의 [개발자 모드]를 클릭해 켭니다. 이미 파란색이면 그대로 둡니다.</li>
+    </ol>
+    <div class="row"><code>chrome://extensions</code><button type="button" class="btn sub copy">주소 복사</button></div>
+    <img src="guide/dev-mode.png" width="700" height="112" alt="확장 프로그램 화면 오른쪽 위의 개발자 모드와 왼쪽의 압축해제된 확장 프로그램 로드 단추">
+  </section>
+
+  <section class="step" data-m="new" hidden>
+    <h2><b></b>매물ON 설치</h2>
+    <ol>
+      <li>왼쪽 위의 [압축해제된 확장 프로그램 로드]를 클릭합니다.</li>
+      <li>폴더를 선택하는 창에서 왼쪽의 「문서」를 클릭합니다.</li>
+      <li>「naver-land-saver-office」 폴더를 한 번만 클릭합니다.</li>
+      <li>[폴더 선택]을 클릭합니다.</li>
+      <li>화면에 「매물on」 상자가 생기면 설치가 끝났습니다.</li>
+    </ol>
+    <div class="pic" role="img" aria-label="폴더 선택 창에서 naver-land-saver-office 폴더를 한 번 클릭하고 폴더 선택 단추를 클릭하는 그림">
+      <div>📁 문서</div>
+      <div class="in"><div class="on">📁 naver-land-saver-office</div></div>
+      <div style="text-align:right"><span class="on" style="display:inline-block;padding:0 12px">폴더 선택</span></div>
+    </div>
+    <p class="help">☞. 「매니페스트 파일」이 없다는 글이 나오면 다른 폴더입니다. [취소]를 클릭하고 폴더를 다시 선택합니다.</p>
+    <p class="help">☞. 크롬이 「삭제할 것을 권장합니다」라고 안내해도 [삭제]를 클릭하지 마세요. 크롬 웹 스토어 밖에서 받은 프로그램에 나오는 안내입니다.</p>
+  </section>
+
+  <section class="step" data-m="new" hidden>
+    <h2><b></b>매물ON 열고 로그인</h2>
+    <ol>
+      <li>크롬 주소 입력란 오른쪽의 퍼즐 조각 그림을 클릭합니다.</li>
+      <li>「매물on」 옆의 압정 그림을 클릭합니다. 매물ON 그림이 크롬 위쪽에 늘 보입니다.</li>
+      <li>크롬 위쪽의 매물ON 그림을 클릭합니다.</li>
+      <li>[로그인]을 클릭하고 승인된 아이디와 비밀번호로 로그인합니다.</li>
+      <li>약관 동의가 나오면 읽고 동의합니다.</li>
+      <li>매물 목록이 나오면 바로 쓸 수 있습니다.</li>
+    </ol>
+    <p class="help">☞. 새 버전이 나오면 매물ON 목록 창 위쪽에 알림이 보입니다.</p>
   </section>
 
   <div class="foot"><span class="help" id="closeMsg" hidden>☞. 이 창은 크롬의 × 단추로 닫아 주세요.</span><button type="button" class="btn sub" id="close">닫기</button></div>
@@ -182,23 +294,57 @@
 // 설치 파일은 공개하지 않는 자리에 있고, 서버 함수 maemulon-release 가 승인된 분에게만 60초 동안 열리는 주소를 준다.
 // 비밀번호는 그 함수에 한 번 보내고 파일을 받으면 이 화면에서도 비운다. 저장하지 않는다.
 (function () {
+  if (window.top !== window.self) { document.documentElement.textContent = ""; return; }   // 다른 홈페이지가 이 화면을 안에 넣어 비밀번호를 훔쳐보지 못하게
   const $ = (id) => document.getElementById(id), get = $("get"), info = $("info"), email = $("email"), pw = $("pw"), msg = $("msg");
   const API = "https://jrvsltkntahfpzqfcftm.supabase.co/functions/v1/maemulon-release";
-  const fail = () => { info.textContent = "☞. 새 판 번호를 읽지 못했습니다. 인터넷을 확인하고 이 화면을 새로 고침하세요."; document.querySelectorAll(".step").forEach((e) => { e.hidden = true; }); };
+  let bad = false, mode = "", next = 2, day = "";
+  const fail = () => { info.textContent = "☞. 새 판 번호를 읽지 못했습니다. 인터넷을 확인하고 이 화면을 새로 고침하세요."; bad = true; draw(); };
   fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).then((d) => {
     const v = "v" + String(d.version).replace(/^v/i, "").replace(/\.0$/, "");
     if (!/^v\d+(\.\d+)+$/.test(v)) return fail();
     document.querySelectorAll(".v").forEach((e) => { e.textContent = v; });
     document.title = "매물ON " + v + " 설치 순서";
-    info.textContent = "☞. " + (d.date ? d.date + "에 나온 새 판입니다. " : "") + "1번부터 차례대로 하세요.";
+    day = String(d.date || ""); draw();
   }).catch(fail);
+
+  // 처음 설치(#new)와 새 버전(#update). 번호는 보이는 차례대로 붙인다
+  function draw() {
+    document.querySelectorAll("[data-m]").forEach((e) => { e.hidden = !mode || (e.dataset.m !== "both" && e.dataset.m !== mode) || (bad && e.classList.contains("step")); });
+    document.querySelectorAll(".pick a").forEach((a) => { const on = "#" + a.dataset.go === location.hash; a.className = on ? "on" : ""; if (on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
+    $("choose").hidden = !!mode || bad;
+    info.hidden = !mode && !bad;
+    if (day && !bad) info.textContent = "☞. " + day + (mode === "new" ? "에 나온 버전입니다. " : "에 나온 새 판입니다. ") + "1번부터 차례대로 하세요.";
+    document.querySelectorAll(".w").forEach((e) => { e.textContent = mode === "new" ? "설치" : "새 판"; });
+    let n = 0;
+    document.querySelectorAll(".step:not([hidden]) h2 b").forEach((b) => { b.textContent = ++n; });
+    next = Number($("getStep").querySelector("h2 b").textContent) + 1;
+  }
+  function route() {
+    const h = location.hash, was = mode;
+    mode = /^#new/.test(h) ? "new" : h === "#update" ? "update" : "";
+    if (was !== mode) msg.hidden = true;
+    draw();
+    if (h === "#new-get") { $("getStep").scrollIntoView(); email.focus({ preventScroll: true }); } else if (was !== mode) scrollTo(0, 0);
+  }
+  addEventListener("hashchange", route);
+  document.querySelector("[data-go=new-get]").addEventListener("click", () => { if (location.hash === "#new-get") route(); });   // 이미 선택한 것을 다시 클릭해도 그 자리로
+  route();
+
+  // 가입 창과 로그인 창은 매물ON 안에서처럼 작은 창으로 연다. 휴대전화는 새 탭
+  const opened = {};
+  [["join", 800, 750], ["state", 500, 640]].forEach(([id, w, h]) => $(id).addEventListener("click", (e) => {
+    if (screen.availWidth <= 860 || (matchMedia("(hover:none) and (pointer:coarse)").matches && screen.availWidth <= 1200)) return;
+    const l = Math.max(0, Math.round((screen.availWidth - w) / 2)), t = Math.max(0, Math.round((screen.availHeight - h) / 2));
+    if (opened[id] && !opened[id].closed) { opened[id].focus(); e.preventDefault(); return; }   // 두 번 클릭해도 창은 하나
+    if (opened[id] = window.open($(id).href, "_blank", `popup=yes,width=${w},height=${h},left=${l},top=${t}`)) e.preventDefault();
+  }));
 
   const SAY = {
     input: "아이디와 비밀번호를 모두 바르게 입력하세요. 아이디는 이메일 주소입니다.",
     wrong: "아이디나 비밀번호가 맞지 않습니다. 확인하고 다시 입력하세요.",
     many: "비밀번호를 여러 번 잘못 입력해 잠시 멈췄습니다. 10분 뒤에 다시 클릭하세요.",
     wait: "승인된 아이디가 아닙니다. 가입을 신청했으면 승인된 뒤에 받을 수 있습니다. 전에 쓰던 분은 사무실 대표에게 알려 주세요.",
-    stop: "사용이 멈춘 아이디입니다. 매물ON을 보내 준 분에게 알려 주세요.",
+    stop: "사용이 멈춘 아이디입니다. 사무실 대표나 매물ON 관리자에게 알려 주세요.",
     net: "인터넷에 연결되지 않았습니다. 연결을 확인하고 다시 클릭하세요.",
     error: "지금은 파일을 받을 수 없습니다. 잠시 뒤에 다시 클릭하세요.",
   };
@@ -227,7 +373,7 @@
     setTimeout(() => { get.disabled = false; }, j.ok ? 5000 : 0);   // 두 번 클릭해도 안내 글이 바뀌지 않게
     if (j.ok && String(j.url).startsWith(new URL(API).origin + "/storage/")) {
       pw.value = ""; show(false); marks();
-      say("v" + j.version + " 파일을 받습니다. 다 받으면 2번으로 내려가세요. 파일이 없으면 10초 뒤에 다시 클릭하세요.");
+      say("v" + j.version + " 파일을 받습니다. 다 받으면 " + next + "번으로 내려가세요. 파일이 없으면 10초 뒤에 다시 클릭하세요.");
       location.href = j.url;
     } else {
       say(SAY[j.code] || SAY.error, true);
