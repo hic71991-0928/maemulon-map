@@ -1,7 +1,6 @@
 {
-  "version": "2.340.0",
+  "version": "2.341.0",
   "date": "2026-12-17",
-  "note": "새 버전 알림 옆에 [설치 순서] 단추를 더함. 저장한 매물은 그대로",
-  "download": "https://hic71991-0928.github.io/maemulon-map/install.html",
-  "file": "https://drive.google.com/drive/folders/1-kbKhV7IsFjPncTWIw4dpewbDWEU9-Q-"
+  "note": "설정의 사무실 [수정]을 그 줄 바로 아래에서 고침. 저장한 매물은 그대로",
+  "download": "https://hic71991-0928.github.io/maemulon-map/install.html"
 }
