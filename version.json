@@ -1,6 +1,6 @@
 {
-  "version": "2.342.0",
+  "version": "2.343.0",
   "date": "2026-12-17",
-  "note": "매물 수정 창에서 중개사 1과 비고 3을 위로, 담당자와 중개사 2를 아래로 옮김. 저장한 매물은 그대로",
+  "note": "매물 수정 창에서 중개사 1의 세로를 줄이고 비고 3과 담당자 사이를 띄움. 저장한 매물은 그대로",
   "download": "https://hic71991-0928.github.io/maemulon-map/install.html#update"
 }
