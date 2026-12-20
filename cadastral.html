@@ -47,8 +47,15 @@
     window.addEventListener("message", function (e) { if (e.source === parent && e.data && "maemulonMove" in e.data) z.hidden = !e.data.maemulonMove; });
     document.getElementById("zin").onclick = function () { map.setLevel(map.getLevel() - 1); };
     document.getElementById("zout").onclick = function () { map.setLevel(map.getLevel() + 1); };
+    // 칸 크기가 바뀌거나(인쇄 때 포함) 해도 보던 가운데 그대로
+    var want = map.getCenter(), busy = false;
+    function keep() { busy = true; map.relayout(); map.setCenter(want); setTimeout(function () { busy = false; }, 300); }
+    window.addEventListener("resize", keep);
+    window.addEventListener("beforeprint", keep);
     kakao.maps.event.addListener(map, "idle", function () {
       var c = map.getCenter();
+      if (busy) return;
+      want = c;
       if (parent !== window) parent.postMessage({ maemulonMapView: { lat: Math.round(c.getLat() * 1e7) / 1e7, lng: Math.round(c.getLng() * 1e7) / 1e7, level: map.getLevel() } }, "*");
     });
   }
