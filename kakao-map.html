@@ -854,6 +854,12 @@
     70% { box-shadow: 0 0 0 10px rgba(255, 59, 48, 0); }
     100% { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0); }
   }
+
+/* v2.349 (매물on-20 · 12-18 사장님 「매물 온에도 매매 전세 월세 버튼」): 거래 종류 단추 3개 · 여러 개 같이 켬 · 켜짐 진한 초록, 꺼짐 연한 바탕 */
+.deal-btns { display: inline-flex; flex: none; gap: 4px; }
+.deal-btns button { height: 32px; padding: 0 10px; border: 1px solid #6C8858; border-radius: 4px; background: #E3E7D1; color: #1A1E23; font-size: 15.2px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.deal-btns button:hover { border-color: #3F5139; }
+.deal-btns button.on { background: #697B60; border-color: #697B60; color: #fff; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -869,9 +875,10 @@
        클라이언트에서 걸러 마커만 다시 그리는 방식이라, 목록창처럼 storage를 다시 읽지
        않아도 됨. -->
   <div id="mapFilterbar">
+    <span class="deal-btns" id="dealBtns" role="group" aria-label="거래 종류"><button type="button" data-d="매매" class="on" aria-pressed="true" title="매매 매물 보기 (다시 클릭하면 숨김)">매매</button><button type="button" data-d="전세" class="on" aria-pressed="true" title="전세 매물 보기 (다시 클릭하면 숨김)">전세</button><button type="button" data-d="월세" class="on" aria-pressed="true" title="월세 매물 보기 (다시 클릭하면 숨김)">월세</button></span>
     <div class="filter-dropdowns">
       <button type="button" id="btnRegionFilter" class="filter-dropdown-btn" title="지역 선택">지역 전체 <span class="dd-caret">▾</span></button>
-      <button type="button" id="btnDealTypeFilter" class="filter-dropdown-btn" title="거래유형·매물종류 선택">거래유형·매물종류 전체 <span class="dd-caret">▾</span></button>
+      <button type="button" id="btnDealTypeFilter" class="filter-dropdown-btn" title="매물종류 선택">매물종류 전체 <span class="dd-caret">▾</span></button>
     </div>
     <div class="search-group">
       <input type="text" id="searchInput" placeholder="검색어를 입력하세요" />
@@ -912,8 +919,7 @@
       <button type="button" id="dealTypeResetBtn" title="이 팝업의 선택 초기화">↻ 초기화</button>
       <button type="button" id="dealTypeCloseBtn" title="닫기">✕</button>
     </div>
-    <div class="filter-popup-section-title">거래유형</div>
-    <div class="filter-chip-grid" id="dealTypeChips"></div>
+    <!-- v2.349: 거래유형(매매·전세·월세)은 위 단추로 옮김 -->
     <div class="filter-popup-section-title">매물종류</div>
     <div id="propertyTypeChips"></div>
   </div>
@@ -2367,6 +2373,11 @@
     let currentQuery = "";
     let selectedRegion = { sido: "", sgg: "", emdSet: new Set() };
     let selectedDealTypes = new Set();
+    // v2.349: 거래 종류 단추 [매매][전세][월세] - 셋 다 켜짐 = 모두(단기임대 등도), 아니면 켠 것만
+    let dealOn = new Set(["매매", "전세", "월세"]);
+    function drawDealBtns() {
+      document.querySelectorAll("#dealBtns button").forEach((b) => { const on = dealOn.has(b.dataset.d); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+    }
     let selectedPropertyTypes = new Set();
     let areaUnit = "pyeong";
 
@@ -2384,7 +2395,7 @@
       "계약된매물": "#17a34a", "전속매물": "#8b3fd6",
     };
     const GRADE_SHORT_LABELS = {
-      "일반매물": "일반", "추천매물": "추천", "급매물": "급매", "재건축": "재건축부지", "사업시행부지": "사업부지",
+      "일반매물": "일반", "추천매물": "추천", "급매물": "급매", "재건축": "고급주택", "사업시행부지": "사업부지",
       "경매공매": "경공매", "보류매물": "보류", "계약된매물": "계약", "교환가능": "교환", "전속매물": "전속",
     };
     const DEAL_TYPE_ITEMS = ["매매", "전세", "월세", "단기임대"];
@@ -2440,6 +2451,7 @@
         });
       }
       if (selectedDealTypes.size) pool = pool.filter((rec) => selectedDealTypes.has(rec["거래유형"]));
+      if (dealOn.size < 3) pool = pool.filter((rec) => dealOn.has(rec["거래유형"] || "매매"));
       if (selectedPropertyTypes.size) {
         pool = pool.filter((rec) => {
           const t = rec["매물종류"] || "";
@@ -2481,6 +2493,7 @@
       selectedRegion = { sido: "", sgg: "", emdSet: new Set() };
       selectedDealTypes = new Set();
       selectedPropertyTypes = new Set();
+      dealOn = new Set(["매매", "전세", "월세"]); drawDealBtns();
       updateRegionButtonLabel();
       updateDealTypeButtonLabel();
       refreshMapFilterView(false);
@@ -2644,7 +2657,7 @@
         parts.push(arr.length > 1 ? `${arr[0]} +${arr.length - 1}` : arr[0]);
       }
       if (!parts.length) {
-        btn.innerHTML = `거래유형·매물종류 전체 <span class="dd-caret">▾</span>`;
+        btn.innerHTML = `매물종류 전체 <span class="dd-caret">▾</span>`;
         btn.classList.remove("filter-dropdown-selected");
         return;
       }
@@ -2653,7 +2666,7 @@
     }
     function renderDealTypeChips() {
       const dealEl = document.getElementById("dealTypeChips");
-      dealEl.innerHTML = DEAL_TYPE_ITEMS.map((t) =>
+      if (dealEl) dealEl.innerHTML = DEAL_TYPE_ITEMS.map((t) =>
         `<button type="button" data-kind="deal" data-val="${esc(t)}" class="${selectedDealTypes.has(t) ? "selected" : ""}">${esc(t)}</button>`
       ).join("");
       const propEl = document.getElementById("propertyTypeChips");
@@ -2670,6 +2683,13 @@
       if (set.has(btn.dataset.val)) set.delete(btn.dataset.val); else set.add(btn.dataset.val);
       btn.classList.toggle("selected");
       updateDealTypeButtonLabel();
+      refreshMapFilterView(false);
+    });
+    document.getElementById("dealBtns").addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-d]");
+      if (!b) return;
+      if (dealOn.has(b.dataset.d)) dealOn.delete(b.dataset.d); else dealOn.add(b.dataset.d);
+      drawDealBtns();
       refreshMapFilterView(false);
     });
     function openDealTypePopup() {
@@ -2903,5 +2923,7 @@
 
     main();
   </script>
+  <!-- v2.365: 관리자 [✏️ 편집] (사장님 아이디에만 보임) -->
+  <script src="m2edit-mon.js" data-page="mon_map" data-name="매물ON 지도 창"></script>
 </body>
 </html>
