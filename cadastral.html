@@ -4,23 +4,29 @@
 <meta charset="UTF-8" />
 <meta name="robots" content="noindex" />
 <title>매물on 지적도</title>
-<!-- 매물ON v2.378 (매물on-29 · 사장님 12-20 「추천대로 해줘.」) 매물 보고서 「지도」 칸에 띄우는 지적도. ?lat=..&lng=.. (&level=2)
+<!-- ?clat=..&clng=.. = 보는 가운데(없으면 매물 자리), 움직이면 보는 가운데·크기를 부모 창에 알림(maemulonMapView).
+     매물ON v2.378 (매물on-29 · 사장님 12-20 「추천대로 해줘.」) 매물 보고서 「지도」 칸에 띄우는 지적도. ?lat=..&lng=.. (&level=2)
      카카오 지도 + 지적편집도(지번 경계) 겹치기 + 빨간 점. 매물 자료는 받지 않는다(좌표만). -->
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #e9ece2; }
   #map { width: 100%; height: 100%; }
   #none { display: none; height: 100%; align-items: center; justify-content: center; font: 16px Pretendard, "Malgun Gothic", sans-serif; color: #3c4450; }
+  #zoom { position: absolute; right: 6px; top: 6px; z-index: 5; display: flex; flex-direction: column; gap: 3px; }
+  #zoom button { width: 28px; height: 28px; border: 1px solid #8FA9D6; border-radius: 5px; background: #fff; color: #23324a; font: 700 17px/1 "Malgun Gothic", sans-serif; cursor: pointer; }
+  @media print { #zoom { display: none; } }
   .pin { width: 16px; height: 16px; border-radius: 50%; background: #e0301e; border: 3px solid #fff; box-shadow: 0 0 0 2px #e0301e; }
 </style>
 </head>
 <body>
 <div id="map"></div>
+<div id="zoom" hidden><button type="button" id="zin" title="크게">+</button><button type="button" id="zout" title="작게">−</button></div>
 <div id="none">지도 없음</div>
 <script>
 (function () {
   var KAKAO_JS_KEY = "04fee5ca8c58b6d47d78a373007e8854";
   var q = new URLSearchParams(location.search), lat = parseFloat(q.get("lat")), lng = parseFloat(q.get("lng"));
-  var level = Math.min(5, Math.max(1, parseInt(q.get("level"), 10) || 2));
+  var level = Math.min(9, Math.max(1, parseInt(q.get("level"), 10) || 2));
+  var clat = parseFloat(q.get("clat")), clng = parseFloat(q.get("clng"));
   function tell(state) { if (parent !== window) parent.postMessage({ maemulonMapState: state }, "*"); }
   function none() { document.getElementById("map").style.display = "none"; document.getElementById("none").style.display = "flex"; tell("none"); }
   if (!isFinite(lat) || !isFinite(lng)) { none(); return; }
@@ -31,11 +37,20 @@
   document.head.appendChild(s);
   function start() {
     var pos = new kakao.maps.LatLng(lat, lng);
-    var map = new kakao.maps.Map(document.getElementById("map"), { center: pos, level: level });
+    var map = new kakao.maps.Map(document.getElementById("map"), { center: isFinite(clat) && isFinite(clng) ? new kakao.maps.LatLng(clat, clng) : pos, level: level });
     map.addOverlayMapTypeId(kakao.maps.MapTypeId.USE_DISTRICT);   // 지적편집도(지번 경계)
     var pin = document.createElement("div"); pin.className = "pin";
     new kakao.maps.CustomOverlay({ position: pos, content: pin, yAnchor: 0.5, xAnchor: 0.5 }).setMap(map);
     kakao.maps.event.addListener(map, "tilesloaded", function () { tell("ok"); });
+    // 크게/작게 단추는 부모 창에서 [움직이기]를 켰을 때만 보임
+    var z = document.getElementById("zoom");
+    window.addEventListener("message", function (e) { if (e.source === parent && e.data && "maemulonMove" in e.data) z.hidden = !e.data.maemulonMove; });
+    document.getElementById("zin").onclick = function () { map.setLevel(map.getLevel() - 1); };
+    document.getElementById("zout").onclick = function () { map.setLevel(map.getLevel() + 1); };
+    kakao.maps.event.addListener(map, "idle", function () {
+      var c = map.getCenter();
+      if (parent !== window) parent.postMessage({ maemulonMapView: { lat: Math.round(c.getLat() * 1e7) / 1e7, lng: Math.round(c.getLng() * 1e7) / 1e7, level: map.getLevel() } }, "*");
+    });
   }
 })();
 </script>
