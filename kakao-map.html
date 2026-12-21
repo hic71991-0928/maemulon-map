@@ -1024,7 +1024,7 @@
     // 가져오도록 고침. **앞으로 kakao-map.html을 고칠 때마다 이 값도 반드시 같이
     // 올릴 것** (다른 파일들의 APP_VERSION과 번호를 맞출 필요는 없고, 이 파일만의
     // 독립된 버전이어도 무방 - 중요한 건 "고칠 때마다 반드시 올린다"는 습관 자체).
-    const KAKAO_MAP_VERSION = "2.242";
+    const KAKAO_MAP_VERSION = "2.243";
     document.getElementById("buildTag").textContent = "v" + KAKAO_MAP_VERSION;
 
     // [필수 설정] 카카오 개발자 콘솔(매물지도 앱)에서 발급받은 키.
@@ -1369,7 +1369,10 @@
         const filtered = allListings.length && list.length !== allListings.length;
         setStatus(`총 ${currentMarkers.length}건 표시됨${failCount ? ` (주소 변환 실패 ${failCount}건 제외)` : ""}${filtered ? ` (전체 ${allListings.length}건 중 필터링됨)` : ""}.`);
       } else {
-        setStatus("지도에 표시할 매물이 없습니다(지번(주소)이 저장된 매물이 없거나 좌표 변환에 실패했습니다, 또는 필터 조건에 맞는 매물이 없습니다).", true);
+        const cut = allListings.length && !list.length;   // v2.390: 저장한 매물이 없는 것인지, 맞는 것이 없는 것인지
+        const byWord = cut ? allListings.filter((r) => matchesMapQuery(r, currentQuery.trim())).length : 0;
+        if (cut) setStatus(`저장한 매물 ${allListings.length}개 가운데 맞는 것이 없습니다.` + (byWord ? ` 검색어에 맞는 매물 ${byWord}개가 있지만 선택한 조건(거래 종류, 지역, 매물종류)에 맞지 않습니다.` : ""), true);
+        else setStatus("지도에 표시할 매물이 없습니다(지번(주소)이 저장된 매물이 없거나 좌표 변환에 실패했습니다, 또는 필터 조건에 맞는 매물이 없습니다).", true);
       }
 
       // v2.105: 새로 변환한 좌표는 확장 프로그램에 돌려보내 chrome.storage에 캐싱하게 한다
@@ -2428,13 +2431,176 @@
       "수익율", "월관리비", "입주가능일", "지역", "지번", "시·도", "시·군·구", "법정동",
       "중개사(2)", "URL", "기본정보", "건축물정보", "타이틀", "중개사(1)", "등록시간", "등록일자",
     ];
+    /* search-match.js 시작 */
+// v2.390: [사장님 12-21 「붙여서 쓸 수도 있고, 띄어서 쓸 수도 있고, 다 검색이 돼야 되거든」] 매물ON 모든 검색 칸이 같이 쓰는 규칙
+// 의도 글 docs/intent/매물ON_검색_띄어쓰기_v1.0.md · 시험 test/search-match.test.js
+// 1. 띄어 쓴 낱말은 순서와 상관없이 모두 있으면 맞음. 항목(칸)마다 따로 비교하고, 서로 다른 항목을 이어 붙이지 않는다.
+// 2. 붙여 쓴 것과 띄어 쓴 것은 같게 본다. 숫자와 숫자 사이의 띄어쓰기만 그대로 둔다(「13-1 0」을 13-10으로 보지 않게).
+// 3. 동·리·로·길 이름과 번지를 함께 적으면 한 덩어리로 같은 항목에서 찾는다. 「염곡동 산 13-1」 = 「염곡동산13-1」 = 「산 13-1 염곡동」.
+//    번지는 숫자가 끝나는 자리까지 같아야 한다(113-1, 13-10은 아님. 「염곡동 13」은 13-1도 맞음).
+// kakao-map.html(깃허브 maemulon-map)에는 이 파일을 그대로 옮겨 적은 것이 들어 있다. 고치면 두 곳을 같게(시험이 비교함).
+(function (root) {
+  const SP = "[^\\S\\n]*";
+  const PLACE = "(?:[가-힣][가-힣\\d]*(?:동|리|읍|면|로|길)|[가-힣]+\\d+가)", LOT = "산?\\d+(?:-\\d+)?";
+  const R_PLACE = new RegExp("^" + PLACE + "$"), R_LOT = new RegExp("^" + LOT + "$");
+  const R_PLACE_LOT = new RegExp("^(" + PLACE + ")(" + LOT + ")$"), R_LOT_PLACE = new RegExp("^(" + LOT + ")(?![층억평만호차동])([가-힣]{2,}(?:동|리|읍|면|로|길))$");
+  const esc = (c) => c.replace(/[.*+?^${}()|[\]\\\/-]/g, "\\$&");
+  // 자동 완성(loose) = 아직 다 적지 않은 마지막 글자: 번지는 앞부분만 같아도, 받침 없는 글자는 받침이 붙은 것도 맞음
+  let loose = false, lastCh = "";
+  const digit = (c) => c >= "0" && c <= "9";
+  // 글자 사이의 띄어쓰기를 따지지 않는 식. edge = 숫자의 앞뒤가 다른 숫자로 이어지면 맞지 않음
+  const END = () => (loose && digit(lastCh) ? "" : "(?!\\d)");
+  function pattern(s, edge) {
+    const c = [...s];
+    let p = c.map((x, i) => (i && !(digit(c[i - 1]) && digit(x)) ? SP : "") + esc(x)).join("");
+    if (edge && digit(c[0])) p = "(?<!\\d)" + p;
+    const z = c[c.length - 1], n = z.charCodeAt(0) - 0xac00;
+    if (loose && z === lastCh && n >= 0 && n < 11172 && n % 28 === 0) p = p.slice(0, -1) + "[" + z + "-" + String.fromCharCode(0xac00 + n + 27) + "]";
+    if (edge && digit(z)) p += END();
+    return p;
+  }
+  // 적은 글 → 조건 목록. 조건 하나 = 식 하나이거나, 붙여 쓴 낱말을 나눈 짝들
+  function parse(q) {
+    let w = String(q == null ? "" : q).normalize("NFC").toLowerCase().split(/\s+|,(?!\d)/).filter(Boolean);
+    const out = [];
+    w.forEach((x) => {
+      const y = x.replace(/^(.*\d)번지$/, "$1");
+      if (y === "번지") return;
+      const a = y.match(R_PLACE_LOT), b = !a && y.match(R_LOT_PLACE);
+      if (a) out.push(a[1], a[2]); else if (b) out.push(b[2], b[1]); else out.push(y);
+    });
+    w = [];
+    for (let i = 0; i < out.length; i++) { // 「산」 「13-1」 → 「산13-1」, 「염곡동산」 「13-1」 → 「염곡동」 「산13-1」, 「성수동」 「2가」 → 「성수동2가」
+      const hill = /^\d+(-\d+)?$/.test(out[i + 1] || "") && !/부동산$/.test(out[i]) && out[i].match(/^(.+[동리])산$/);
+      if (hill) { w.push(hill[1], "산" + out[++i]); continue; }
+      if (/^\d+가$/.test(out[i]) && /^[가-힣]+$/.test(w[w.length - 1] || "")) { w[w.length - 1] += out[i]; continue; }
+      if (out[i] === "산" && /^\d+(-\d+)?$/.test(out[i + 1] || "")) w.push("산" + out[++i]); else w.push(out[i]);
+    }
+    // 번지와 맞닿은 지명만 묶는다(앞에 있는 것 먼저). 「신사동 559-8 도산대로」의 도산대로는 따로. 0으로 시작하는 숫자(전화번호)는 번지가 아님
+    const lots = w.filter((x) => R_LOT.test(x) && x[0] !== "0"), at = w.indexOf(lots[0]);
+    const place = lots.length !== 1 ? "" : R_PLACE.test(w[at - 1] || "") ? w[at - 1] : R_PLACE.test(w[at + 1] || "") ? w[at + 1] : "";
+    const many = w.length > 1, re = (p) => new RegExp(p, "i");
+    const conds = [];
+    if (place) {
+      const lot = lots[0];
+      const any = [[re(pattern(place, true) + SP + pattern(lot, false) + END())]];
+      if (/^\d{4}$/.test(lot)) any.push([re("^" + pattern(place) + "$"), re("\\d-" + lot + "(?!\\d)")]); // 「홍길동 5678」 = 이름과 전화번호 끝자리
+      if (/^\d{3,4}-\d{4}$/.test(lot)) any.push([re("^" + pattern(place) + "$"), re("\\d-" + lot + "(?!\\d)")]); // 「홍길동 1234-5678」
+      conds.push({ any });
+      w = w.filter((x) => x !== place && x !== lot);
+    }
+    w.forEach((x) => {
+      const any = [[re((/^산\d/.test(x) ? "(?<![가-힣])" : "") + pattern(x, many || /^산\d|^[1-9]\d*-\d+$/.test(x)))]]; // 「13-1」 하나만 적어도 113-1, 13-10은 아님
+      // 붙여 쓴 두 낱말(「카톡사진」)은 나눠서도 본다. 지명은 나누지 않는다
+      if (/^[가-힣a-z]{4,}$/.test(x) && !/(동|리|읍|면|로|길|구|시|군)$/.test(x)) for (let i = 2; i <= x.length - 2; i++) any.push([re(pattern(x.slice(0, i))), re(pattern(x.slice(i)))]);
+      const n = x.match(/^(\d+(?:층|억|평|만|호|동|차))([가-힣]{2,})$/); // 「2층사거리」 「15억신사동」
+      if (n) any.push([re(pattern(n[1], true)), re(pattern(n[2]))]);
+      conds.push({ any });
+    });
+    return conds;
+  }
+  let lastQ = null, lastC = [], lastL = false;
+  // fields = 항목마다 하나씩 든 목록(글자)
+  function test(fields, q, half) {
+    const s = String(q == null ? "" : q);
+    if (s !== lastQ || !!half !== lastL) {
+      lastL = !!half; loose = lastL; lastCh = s.trim().slice(-1);
+      try { lastC = parse(s); } finally { loose = false; }
+      lastQ = s;
+    }
+    if (!lastC.length) return true;
+    const F = [].concat(fields).filter((v) => v != null && v !== "").map((v) => String(v).normalize("NFC"));
+    return lastC.every((c) => c.any.some((g) => g.every((r) => F.some((f) => r.test(f)))));
+  }
+  // 동 이름과 번지가 따로 저장된 매물(엑셀 등록)도 찾게 주소를 한 줄로
+  function address(rec) {
+    const v = (k) => String(rec[k] == null ? "" : rec[k]).trim(), lot = v("지번");
+    return /^산?\s*\d/.test(lot) ? [v("시·도"), v("시·군·구"), v("법정동"), lot].filter(Boolean).join(" ") : "";
+  }
+  // ---- 자동 완성: [사장님 12-21 「여기도 자동 검색 기능이 들어갔으면 좋겠는데」] 쓰는 동안 칸 바로 밑에 비슷한 항목 6개까지. 이 컴퓨터에 저장한 자료 안에서만
+  const line = (v) => String(v == null ? "" : v).split("\n")[0].replace(/\s+/g, " ").trim();
+  // 매물 목록 → 동 이름(매물 몇 개), 주소, 제목
+  function recordItems(list) {
+    const dong = new Map(), seen = new Set(), rest = [];
+    list.forEach((r) => {
+      const ad = address(r) || line(r["지번"]), ti = line(r["제목"] || r["타이틀"]), kind = [line(r["거래유형"]), line(r["매물종류"])].filter(Boolean).join(" ");
+      const d = ad.split(" ").filter((x) => /^[가-힣][가-힣\d]*(?:동|리|읍|면|\d가)$/.test(x)).pop() || line(r["법정동"]);
+      if (d) dong.set(d, (dong.get(d) || 0) + 1);
+      [[ad, ti || kind], [ti, ad || kind]].forEach(([value, sub]) => { if (value && value !== d && !seen.has(value)) { seen.add(value); rest.push({ value, sub }); } });
+    });
+    return [...dong].map(([value, n]) => ({ value, sub: "매물 " + n + "개" })).concat(rest);
+  }
+  function candidates(items, q, max) {
+    const s = line(q).replace(/[ㄱ-ㅎㅏ-ㅣ\-\s]+$/, ""), tight = (v) => v.replace(/\s/g, "").toLowerCase(), k = tight(s);
+    if (!k) return [];
+    const head = [], tail = [];
+    items.forEach((x) => { if (test([x.value], s, true)) (tight(x.value).startsWith(k) ? head : tail).push(x); });
+    const out = head.concat(tail).slice(0, max || 6);
+    return out.length === 1 && tight(out[0].value) === k ? [] : out; // 이미 다 적었으면 보이지 않음
+  }
+  let boxNo = 0;
+  // load() = 항목 목록(칸을 클릭할 때 한 번 읽음), pick(값) = 클릭했을 때
+  function suggest(input, load, pick) {
+    const box = document.createElement("div"), id = "searchSuggest" + (++boxNo);
+    box.id = id; box.setAttribute("role", "listbox"); box.setAttribute("aria-label", "자동 완성"); box.hidden = true;
+    box.style.cssText = "position:fixed;z-index:2147483000;box-sizing:border-box;padding:4px;background:#FFFEFB;border:1px solid #9CA690;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.18);max-width:calc(100vw - 16px);overflow:hidden;text-align:left";
+    document.body.appendChild(box);
+    input.setAttribute("autocomplete", "off"); input.setAttribute("aria-autocomplete", "list"); input.setAttribute("aria-controls", id);
+    let items = [], shown = [], at = -1, timer = 0, reading = null, drawn = null; // drawn = 목록을 그린 때 또는 검색한 때의 글
+    const read = () => (reading = Promise.resolve().then(load).then((x) => { items = x || []; }, () => { items = []; }));
+    const hide = () => { clearTimeout(timer); box.hidden = true; shown = []; at = -1; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); };
+    const mark = (n) => {
+      at = n;
+      [...box.children].forEach((e, i) => { e.style.background = i === at ? "#F6EDDC" : "transparent"; e.setAttribute("aria-selected", String(i === at)); });
+      if (at >= 0) input.setAttribute("aria-activedescendant", id + "-" + at); else input.removeAttribute("aria-activedescendant");
+    };
+    const choose = (i) => { const v = shown[i].value; hide(); input.value = drawn = v; pick(v); };
+    const draw = async () => { await (reading || read()); show(); };
+    const show = () => {
+      timer = 0; drawn = input.value;
+      if (document.activeElement !== input) return hide();
+      shown = candidates(items, input.value, 6);
+      if (!shown.length) return hide();
+      box.textContent = "";
+      shown.forEach((x, i) => {
+        const row = document.createElement("div"), a = document.createElement("span"), b = document.createElement("span");
+        row.id = id + "-" + i; row.setAttribute("role", "option"); row.title = x.value;
+        row.style.cssText = "display:flex;align-items:center;gap:10px;height:32px;padding:0 9px;border-radius:6px;cursor:pointer;white-space:nowrap";
+        a.style.cssText = "flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;font-size:15px;font-weight:400;color:#1A1E23";
+        b.style.cssText = "flex:1 1 60px;min-width:60px;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:400;color:#44566B;text-align:right";
+        a.textContent = x.value; b.textContent = x.sub || "";
+        row.append(a, b);
+        row.addEventListener("mousedown", (e) => e.preventDefault());
+        row.addEventListener("mousemove", () => { if (at !== i) mark(i); });
+        row.addEventListener("click", () => choose(i));
+        box.appendChild(row);
+      });
+      const r = input.getBoundingClientRect(), w = Math.min(Math.max(r.width, 360), innerWidth - 16);
+      box.style.width = w + "px"; box.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px"; box.style.top = r.bottom + 3 + "px";
+      box.hidden = false; input.setAttribute("aria-expanded", "true"); mark(-1);
+    };
+    input.addEventListener("focus", read);
+    // 한글은 화살표나 Enter를 누를 때 마지막 글자가 정해지며 같은 글로 한 번 더 올 수 있다 → 글이 그대로면 다시 그리지 않음
+    input.addEventListener("input", () => { clearTimeout(timer); timer = 0; if (input.value !== drawn) timer = setTimeout(draw, 120); });
+    input.addEventListener("blur", hide);
+    input.addEventListener("keydown", (e) => {
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && timer) { clearTimeout(timer); show(); } // 아직 옛 목록이면 새 글로 바로 그림
+      if (e.key === "Enter") {
+        if (!box.hidden && at >= 0 && !e.isComposing) { e.preventDefault(); e.stopImmediatePropagation(); choose(at); } else { hide(); drawn = input.value; }
+      } else if (box.hidden) return;
+      else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); hide(); }
+      else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const n = shown.length; mark(e.key === "ArrowDown" ? (at + 1) % n : (at <= 0 ? n : at) - 1); }
+    }, true);
+    window.addEventListener("resize", hide);
+    window.addEventListener("scroll", hide, true);
+    return { hide };
+  }
+  root.SearchMatch = { test, address, recordItems, candidates, suggest };
+})(typeof self !== "undefined" ? self : globalThis);
+    /* search-match.js 끝 */
     function matchesMapQuery(rec, q) {
       if (!q) return true;
-      const haystack = MAP_SEARCH_FIELDS
-        .map((key) => rec[key])
-        .concat([computeIntroMap(rec)])
-        .filter(Boolean).join(" ").toLowerCase();
-      return haystack.includes(q);
+      return SearchMatch.test(MAP_SEARCH_FIELDS.map((key) => rec[key]).concat([computeIntroMap(rec), SearchMatch.address(rec)]), q);
     }
     function computeFilteredListings() {
       const q = currentQuery.trim().toLowerCase();
@@ -2476,6 +2642,7 @@
     document.getElementById("searchInput").addEventListener("keydown", (e) => {
       if (e.key === "Enter") document.getElementById("btnSearch").click();
     });
+    SearchMatch.suggest(document.getElementById("searchInput"), () => SearchMatch.recordItems(allListings), () => document.getElementById("btnSearch").click());   // v2.390: 자동 완성
     function updateAreaUnitButton() {
       document.getElementById("btnAreaUnit").textContent = areaUnit === "pyeong" ? "⟳ ㎡" : "⟳ 평";
     }
@@ -2532,7 +2699,7 @@
     regionSearchEl.addEventListener("input", () => {
       const q = regionSearchEl.value.trim();
       regionGridEl.querySelectorAll("button").forEach((b) => {
-        b.classList.toggle("hidden-by-search", q && !b.textContent.includes(q));
+        b.classList.toggle("hidden-by-search", !SearchMatch.test([b.textContent], q));
       });
     });
     function renderRegionPopup() {
