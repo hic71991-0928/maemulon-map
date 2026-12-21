@@ -14,6 +14,8 @@
         (창고 규칙: help 자리는 사장님만 쓰기 · 사무실 사람만 읽기 → 다른 사람은 서버가 거절)
      2. [저장]하면 모든 사무실 자리에 같이 써서 모든 사용자에게 보임
      3. 확장 창은 모두 PC 화면이라 폭 600 이상이면 [✏️ 편집] (수정 창 폭 800 때문)
+     4. v2.392: 개인 글(매물 주소·금액·메모, 고객 이름·전화)은 편집에서 빼고 저장도 막음(PRIV · guard)
+        [수정 목록]에 「개인 글로 보이는 줄」 개수(관리자만 · 내용은 클릭해야 보임 · 삭제하지 않음)
    하는 일 자세한 설명은 6070 m2edit.js 맨 위. */
 (function () {
   "use strict";
@@ -71,6 +73,72 @@
   var dlg = null;        /* 열린 편집 창 { el, key, kind, orig, draft } */
   var ownBack = 0;       /* 내가 부른 history.back() 수 */
 
+  /* v2.8: 개인 글은 편집하지 않음 — 저장하면 원래 글씨가 모든 손님이 받는 자료(ekey · orig)에 들어가기 때문.
+     ① 목록 자리(아래 표 · 새 화면은 그 자리에 data-m2noedit) = 점선도 안 생김
+     ② 그 밖의 글씨 = 이 화면의 공개 파일(html · js)에 그대로 적혀 있는 글씨만 편집 창이 열림(이름 · 날짜 · 개수처럼 사람마다 다른 글은 안 열림)
+     ③ 저장 직전(db)에 ①②를 한 번 더 봄 */
+  /* 매물ON: 매물 주소·금액·메모, 고객 이름·전화, 사무실 사람 이름이 나오는 자리 */
+  var PRIV = "[data-m2noedit],[role=status],[role=listbox],.toast,#toast" + ({
+    mon_list: ",#boxModeName,#authChip,#summary,#rangeInfo,#cloudStatus,#dataBody,.no-result,#inlineEditor,#attachListItems,#attachDragHandle,#attachCount,#pubFillState,#regionBreadcrumb,#regionGrid,#xlUpFile,#xlUpTable,#xlUpMgr,#bmTitle,#bmDates,.bm-pane,#bmNotes,#bmFoot,.rv-list",
+    mon_cust: ",#ctool,#cn,#clist tbody,#cdet,#ask",
+    mon_reco: ",#recoList,#recoMsg,#recoAskText",
+    mon_delete: ",dd,#msg",
+    mon_edit: ",.attach-list,.attach-item,#editError,#editCol1 small,#editCol2 small,#editCol3 small,#efNotes",
+    mon_join: ",#ar,#or,#emMsg,#ofMsg,#bnMsg,#car,#cnt,#err",
+    mon_login: ",#who,#saWho,#jsText,#msg",
+    mon_staff: ",#hEmail,#hSub,#tipBox,#hSecond,#joinList,#codeList,#officeList,#dangerBody,#jViewH,#jViewB,#jOkB,#jNoB,#progPhase,.msg",
+    mon_report: ",#pages,#barTitle,.fname,#savedMsg",
+    mon_map: ",#listPanel,#map,#roadviewInner,#miniEditor,#attachPopupTitle,#attachPopupList,#regionBreadcrumb,#regionGrid,#scopeNoticeText,#status,.measure-label,.segment-label",
+    mon_register: ",.nls-panel-header,.nls-already-header,#nls-jibun-drop,#nls-attach-list,#nls-attach-count,#nls-final-confirm-preview,#nls-panel-already-banner,#nls-panel-error,#nls-keep-view"
+  }[PAGE] || "");
+  /* 그 자리 안에서도 늘 같은 글씨(소제목·단추·사진 칸 안내)는 전처럼 편집. 글은 openDlg·guard 가 한 번 더 봄 */
+  var FIX = { mon_report: "#pages h2,#pages .hint,#pages .addrow,#pages .slot>button", mon_cust: "#cdet .head h2,#cdet .head button,#cdet .act button,#cdet>.help,#ask button", mon_staff: "#hSecond>span,#joinList button,#officeList button,#codeList button", mon_list: "#inlineEditor button", mon_reco: "#recoList .reco-btns button", mon_map: "#listPanel .list-card-edit-btn", mon_join: "#emMsg,#bnMsg,#ofMsg" }[PAGE] || "";
+  function priv(el) { return !!(el && el.closest && el.closest(PRIV) && !(FIX && el.closest(FIX))); }
+  function privIn(el) { return priv(el) || !!(el && el.querySelectorAll && [].some.call(el.querySelectorAll(PRIV), priv)); }
+  /* 이 화면의 공개 파일 글 (편집을 켤 때 한 번만 읽음) */
+  var ANON = "(개인 글)", labOf = {}, srcTx = null, srcP = null, NOTPUB = "사람마다 다르거나 자주 바뀌는 글씨는 편집하지 않습니다";
+  function flat(s) { return String(s || "").replace(/\s+/g, ""); }
+  function clean(t) { return flat(t.replace(/['"]\s*\+\s*['"]/g, "").replace(/\\n/g, " ").replace(/<!--[\s\S]*?-->/g, "").replace(/(^|\s)\/\*[\s\S]*?\*\//g, "$1").replace(/^\s*\/\/.*$/gm, "").replace(/([;{}),]\s*)\/\/ .*$/gm, "$1").replace(/\\u([0-9a-fA-F]{4})/g, function (m, h) { return String.fromCharCode(parseInt(h, 16)); }).replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\\(["'`])/g, "$1")); }
+  function loadSrc() {
+    if (srcP) return srcP;
+    var urls = {}; urls[location.pathname] = 1;
+    [].forEach.call(document.scripts, function (s) { if (s.src && s.src.indexOf(location.origin + "/") === 0) urls[s.src] = 1; });
+    try { performance.getEntriesByType("resource").forEach(function (x) { if (x.name.indexOf(location.origin + "/") === 0 && /\.js(\?|$)/.test(x.name)) urls[x.name] = 1; }); } catch (e) {}
+    var list = Object.keys(urls).filter(function (u) { return !/\/((cloud-|drive-)?config|region-db|join-terms|xlsx[^\/]*|jszip[^\/]*)\.js(\?|$)/.test(u); });   /* 동 이름 자료·열쇠 파일은 보지 않음 */
+    /* 네이버 위 창은 확장 파일을 직접 못 읽어 background.js 에 물음 */
+    srcP = (CFG ? bg("src").then(function (r) { return [String(r.text || "")]; }) : Promise.all(list.map(function (u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }); }))).then(function (a) {
+      if (!a.join("").trim()) throw new Error("empty");
+      /* 코드 설명 글(주석)에 적힌 매물 주소 같은 예는 공개 글로 치지 않음 */
+      srcTx = clean(a.join("\n"));
+      return srcTx;
+    });
+    srcP.catch(function () { srcP = null; });   /* 못 읽으면 저장도 안 됨 · 다음 클릭에 다시 */
+    return srcP;
+  }
+  function inSrc(s) { s = flat(s).replace(/^(☞\.?|▶)/, ""); if (/\d{3}/.test(s) && !/[A-Za-z가-힣]{2}/.test(s)) return false;   /* 번지·금액·전화 */ return !s || (srcTx != null && srcTx.indexOf(s) >= 0); }
+  /* 이 글의 원래 글자 조각들 (편집 창에서 미리 바꿔 본 글자가 아니라 원래 글자) */
+  function piecesOf(el, kind) {
+    if (kind === "ph") return [el.hasAttribute("data-m2o") ? el.getAttribute("data-m2o") : el.getAttribute("placeholder")];
+    if (el.tagName === "INPUT") return [el.hasAttribute("data-m2o") ? el.getAttribute("data-m2o") : el.value];
+    var was = [], out = [], tn, w = document.createTreeWalker(el, 4);
+    [el].concat([].slice.call(el.querySelectorAll("[data-m2o]"))).forEach(function (x) { if (x.__m2save) was = was.concat(x.__m2save); });
+    while ((tn = w.nextNode())) { var v = tn.nodeValue; for (var i = 0; i < was.length; i++) if (was[i][0] === tn) v = was[i][1]; out.push(v); }
+    return out;
+  }
+  /* 이름표(ekey)에 옛 글이 남아 있으면(안쪽 글자만 바뀐 때) 막음 */
+  function sameKey(el, p) { var k = String(el.__m2key || ""), i = k.indexOf("|"); k = flat(k.slice(i + 1)); return !el.__m2key || flat(p.join("")).indexOf(k) === 0; }
+  function isPublic(el, kind) { var p = piecesOf(el, kind); return !privIn(el) && p.every(inSrc) && sameKey(el, p); }
+  /* 크기 · 줄 맞춤을 저장할 때 붙는 자리 이름: 공개 파일에 없는 글은 넣지 않음 */
+  function safeLabel(s) { return String(s || "").split(" · ").map(function (x) { var q = labOf[x]; return x === ANON || /^(input|textarea|select|button)$/.test(x) || (q ? !q.priv && q.p.every(inSrc) : inSrc(x)) ? x : ANON; }).join(" · "); }
+  var okKeys = {};
+  function guard(b) {
+    var bad = function () { throw new Error(NOTPUB + "."); };
+    if (!b || srcTx == null) bad();
+    if (b.kind === "pos") { var pe = resolve(String(b.ekey).slice(2)); if (!pe || priv(pe) || safeLabel(b.orig) !== String(b.orig || "")) bad(); return; }
+    var L = [].filter.call(document.querySelectorAll('[data-m2k="' + hash(b.ekey) + '"]'), function (x) { return x.__m2key === b.ekey; });
+    if (L.length ? !L.some(function (x) { return isPublic(x, x.getAttribute("data-m2c")); }) : !okKeys[b.ekey]) bad();
+  }
+
   function norm(s) { return String(s || "").replace(/\s+/g, " ").trim(); }
   function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -88,7 +156,7 @@
     return false;
   }
   function classify(el) {
-    if (mine(el) || el.closest("svg,select,option,table,[contenteditable]")) return null;
+    if (mine(el) || privIn(el) || el.closest("svg,select,option,table,[contenteditable]")) return null;
     var t = el.tagName;
     if ((t === "INPUT" || t === "TEXTAREA") && el.getAttribute("placeholder") && !/^(button|submit|hidden|checkbox|radio|file)$/.test(el.type)) return "ph";
     if (looksButton(el)) return el.textContent.trim() || el.value ? "btn" : null;
@@ -206,6 +274,7 @@
       var kind = el.__m2k;
       if (el.__m2v !== v || el.__m2t !== tc) {
         kind = savedKind(el, el.hasAttribute("data-m2o") ? "" : (el.__m2orig0 != null ? el.__m2orig0 : origText(el)));
+        if (kind && privIn(el)) kind = null;   /* v2.392: 공통 글씨의 수정이 같은 글자의 개인 글에 입혀지지 않게 */
         if (!kind && editOn && !el.hasAttribute("data-m2o") && !typing(el)) kind = classify(el);   /* v2.372: 글 넣는 칸은 새로 점선으로 잡지 않음(이미 저장한 안내 글 수정만 입힘) */
         el.__m2k = kind; el.__m2v = v; el.__m2t = tc;
         if (kind && el.__m2orig0 == null) el.__m2orig0 = origOf(el, kind);   /* 처음 본 글씨(안쪽 색 부분을 고쳐도 바깥 이름표는 그대로) */
@@ -421,7 +490,8 @@
   }
 
   /* ── 3. 매물ON 창고 (background.js → CloudSync.uiEdits) ── */
-  function bg(op, data) {
+  async function bg(op, data) {
+    if (op === "save") { await loadSrc(); guard(data); }   /* v2.392: 개인 글은 저장하는 자리에서도 막음 */
     return new Promise(function (res, rej) {
       var m = Object.assign({ type: "maemulon-ui-edits", op: op, page: PAGE }, data || {});
       try {
@@ -667,6 +737,9 @@
     var t = box.querySelector(".m2e-t"); if (t) { var v = t.value.replace(/\s+$/, ""); dlg.draft.text = norm(v) === dlg.otext ? null : v; }
   }
   function openDlg(el) {
+    if (srcTx == null) { loadSrc().then(function () { if (editOn && !dlg && !listOpen && el.isConnected) openDlg(el); }, function () { toast("☞. 화면 글씨를 확인하지 못했습니다. 창을 닫았다가 다시 열어 보세요."); }); return; }
+    if (isPublic(el, el.getAttribute("data-m2c"))) okKeys[el.__m2key] = 1;
+    else if (!edits[el.__m2key]) { toast("☞. " + NOTPUB); return; }   /* 이미 수정한 글은 창이 열려야 [되돌리기]를 쓸 수 있음 · 저장은 guard 가 막음 */
     if (fsave) { toast("저장하는 중입니다 · 잠시 뒤 다시 클릭하세요"); return; }
     ensureBox();
     var key = el.__m2key, kind = el.getAttribute("data-m2c"), saved = edits[key];
@@ -773,20 +846,72 @@
     return a.join(" · ");
   }
   function when(at) { var d = new Date(at || ""); if (isNaN(d)) return ""; function z(n) { return (n < 10 ? "0" : "") + n; } return (d.getMonth() + 1) + "-" + z(d.getDate()) + " " + z(d.getHours()) + ":" + z(d.getMinutes()); }
+  /* v2.392: 「개인 글로 보이는 줄」 — 화면 이름과 개수만 보이고, 내용은 클릭해야 보임. 삭제하지 않음 */
+  var SCREENS = { mon_list: "목록 창", mon_edit: "매물 정보 수정 창", mon_report: "매물 보고서 창", mon_reco: "나의 추천매물 창", mon_cust: "고객 관리 창", mon_delete: "삭제 창", mon_join: "가입 신청 창", mon_login: "로그인 창", mon_staff: "설정 창", mon_owner_guide: "사장님 안내 창", mon_map: "지도 창", mon_register: "네이버 위 매물등록 창" };
+  var OWN = "popup.html popup.js edit.html edit.js report.html report.js reco.html reco.js cust.html cust.js delete.html delete.js join.html join.js login.html login.js staff.html staff.js staff-extra.js staff-agree.js owner-guide.html kakao-map.html content.js naver-keep.js attach-util.js excel-upload-ui.js public-fill-ui.js drive-panel.js update-check.js gate.js search-match.js m2edit-mon.js".split(" ");
+  var INEXT = location.protocol === "chrome-extension:", ownTx = null;
+  async function ownSrc() {
+    if (ownTx) return ownTx;
+    var t = INEXT ? clean((await Promise.all(OWN.map(function (u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }); }))).join("\n")) : await loadSrc();
+    return (ownTx = [t, t.replace(/<[^<>]*>/g, "")]);
+  }
+  function looksPriv(e) {
+    if (!ownTx) return true;
+    var np = e.props || {}, nt = [np.text].concat(np.parts || []).join(" ");
+    if (/01\d[- .]?\d{3,4}[- .]?\d{4}|[\w.]+@[\w-]+\.|[가-힣][동리로길] ?(산 ?)?\d+(-\d+)?/.test(nt)) return true;
+    return String(e.orig || "").split(e.kind === "pos" ? " · " : "\n").some(function (x) {
+      x = flat(x).replace(/^(☞\.?|▶)/, ""); if (!x || x === flat(ANON)) return false;
+      if (/\d{3}/.test(x) && !/[A-Za-z가-힣]{2}/.test(x)) return true;
+      return ownTx[0].indexOf(x) < 0 && ownTx[1].indexOf(x) < 0;
+    });
+  }
+  async function fillPriv() {
+    var el = box.querySelector(".m2e-pv"), my = el; if (!el) return;
+    try { await ownSrc(); } catch (e) { ownTx = null; }
+    if (box.querySelector(".m2e-pv") !== my) return;
+    /* 위 표: 개인 글로 보이는 줄은 [보기]를 클릭해야 내용이 나옴 */
+    box.querySelectorAll("tr[data-pk]").forEach(function (tr) {
+      var e = edits[tr.getAttribute("data-pk")], a = tr.children[2], b = tr.children[3]; if (!e) return;
+      function put() { a.textContent = e.orig || ""; b.textContent = describe(e.props || {}); }
+      if (!looksPriv(e)) { put(); return; }
+      a.innerHTML = '개인 글로 보임 <button type="button" class="m2e-s">보기</button>'; b.textContent = ""; a.querySelector("button").onclick = put;
+    });
+    if (!ownTx) { el.innerHTML = '<div class="m2e-help">☞. 프로그램 글씨를 읽지 못해 세지 못했습니다. 창을 닫고 다시 열어 보세요.</div>'; return; }
+    var pages = INEXT ? Object.keys(SCREENS) : [PAGE], got = {}, bad = [];
+    for (var i = 0; i < pages.length; i++) {
+      try { var r = pages[i] === PAGE ? { rows: rowsNow() } : await bg("load", { page: pages[i] }); if (!Array.isArray(r.rows)) throw 0; got[pages[i]] = r.rows.filter(looksPriv); } catch (e) { bad.push(pages[i]); }
+    }
+    if (box.querySelector(".m2e-pv") !== my) return;
+    var hit = pages.filter(function (p) { return got[p] && got[p].length; }), n = hit.reduce(function (x, p) { return x + got[p].length; }, 0);
+    el.innerHTML = '<div class="m2e-help">☞. ' + (n ? "프로그램에 없는 글씨 " + n + "줄 · 화면 이름을 클릭하면 내용이 보임 · 옛 판 글씨도 셀 수 있음" : (INEXT ? "모든 화면" : "이 화면") + (bad.length ? "에서 확인한 곳에는" : "에") + " 없습니다") + "</div>" +
+      (bad.length ? '<div class="m2e-help">☞. 확인하지 못한 화면: ' + esc(bad.map(function (p) { return SCREENS[p]; }).join(", ")) + "</div>" : "") +
+      (hit.length ? '<div class="m2e-tw"><table class="m2e-tb"><tr><th>화면</th><th>개수</th></tr>' + hit.map(function (p) { return '<tr><td><button type="button" class="m2e-s" data-pp="' + p + '" aria-expanded="false">' + esc(SCREENS[p] || p) + "</button></td><td>" + got[p].length + "</td></tr>"; }).join("") + "</table></div>" : "");
+    el.querySelectorAll("[data-pp]").forEach(function (b) {
+      b.onclick = function () {
+        var tr = b.closest("tr"), open = b.getAttribute("aria-expanded") === "true";
+        b.setAttribute("aria-expanded", String(!open));
+        if (open) { tr.nextElementSibling.remove(); return; }
+        var x = document.createElement("tr"), td = document.createElement("td"); td.colSpan = 2; x.appendChild(td);
+        got[b.getAttribute("data-pp")].forEach(function (e) { var d = document.createElement("div"); d.textContent = (KIND[e.kind] || e.kind) + ": " + (e.orig || "") + " → " + describe(e.props || {}); td.appendChild(d); });
+        tr.after(x);
+      };
+    });
+  }
   function openList() {
     ensureBox();
     var keys = Object.keys(edits).sort(function (x, y) { return String(edits[y].at || "").localeCompare(String(edits[x].at || "")); });
-    var rows = keys.map(function (k, i) { var e = edits[k]; return "<tr><td>" + (i + 1) + "</td><td>" + esc(KIND[e.kind] || e.kind) + "</td><td>" + esc(e.orig) + "</td><td>" + esc(describe(e.props || {})) + "</td><td>" + esc(when(e.at)) + "</td></tr>"; }).join("");
+    var rows = keys.map(function (k, i) { var e = edits[k]; return '<tr data-pk="' + esc(k) + '"><td>' + (i + 1) + "</td><td>" + esc(KIND[e.kind] || e.kind) + "</td><td>…</td><td></td><td>" + esc(when(e.at)) + "</td></tr>"; }).join("");
     dlg = null;
     box.querySelector(".m2e-hd span").textContent = "📋 " + NAME + " 수정 목록";
     box.querySelector(".m2e-bd").innerHTML = (keys.length ? '<div class="m2e-help">☞. 이 화면에서 수정한 ' + keys.length + "곳 · 최근 것이 위</div>" + '<div class="m2e-tw"><table class="m2e-tb"><tr><th>번호</th><th>종류</th><th>원래 글씨</th><th>변경 내용</th><th>저장 시각</th></tr>' + rows + "</table></div>" : '<div class="m2e-help">☞. 아직 수정한 것이 없습니다</div>') +
+      '<div class="m2e-h">개인 글로 보이는 줄</div><div class="m2e-pv"><div class="m2e-help">☞. 확인하는 중입니다</div></div>' +
       '<div class="m2e-foot"><span class="m2e-sp"></span><button type="button" class="m2e-b m2e-main" data-m2a="lclose">닫기</button></div>';
     box.style.left = "50%"; box.style.top = "50%"; box.style.transform = "translate(-50%,-50%)";
     mask.classList.add("show"); box.classList.add("show", "list");
     box.querySelector('[data-m2a="lclose"]').onclick = function () { closeList(); };
     box.querySelector(".m2e-x").onclick = function () { closeList(); };
     mask.onclick = function () { closeList(); };
-    listOpen = true;
+    listOpen = true; fillPriv();
     try { var st = Object.assign({}, history.state || {}); st.m2e = 1; history.pushState(st, "", location.href); listPushed = true; } catch (e) { listPushed = false; }
   }
   var listOpen = false, listPushed = false;
@@ -839,7 +964,7 @@
     ".m2e-warn{font-size:15px;color:#44566B;margin:10px 0 0;padding:6px 10px;border-radius:6px;background:#F1F3EA}.m2e-warn.bad{color:#D0201B;background:#FFF4EC}" +
     ".m2e-foot{display:flex;align-items:center;gap:6px;margin-top:16px;position:sticky;bottom:0;z-index:1;background:#FFFEFB;padding:8px 0 10px}.m2e-sp{flex:1}" +
     ".m2e-tw{max-height:60vh;overflow:auto;margin-top:8px;border:1px solid #B7BEAC;border-radius:8px}" +
-    ".m2e-tb{border-collapse:collapse;width:100%;font-size:14px}.m2e-tb th{background:#E2E6D3;font-weight:600;position:sticky;top:0}.m2e-tb th,.m2e-tb td{padding:5px 8px;border-bottom:1px solid #EDEFE2;text-align:left;vertical-align:top}" +
+    ".m2e-tb{border-collapse:collapse;width:100% !important;min-width:0 !important;table-layout:auto !important;font-size:14px}.m2e-tb th,.m2e-tb td{width:auto !important;min-width:0 !important;max-width:none !important;white-space:normal !important;overflow-wrap:anywhere}.m2e-tb th{white-space:nowrap !important}.m2e-tb .m2e-s{white-space:nowrap}.m2e-tb th{background:#E2E6D3;font-weight:600;position:sticky;top:0}.m2e-tb th,.m2e-tb td{padding:5px 8px;border-bottom:1px solid #EDEFE2;text-align:left;vertical-align:top}" +
     ".m2e-hdl{position:fixed;z-index:" + (Z + 4) + ";width:12px;height:12px;background:#E0701E;border:2px solid #fff;border-radius:3px;box-shadow:0 0 0 1px #C24F0E;cursor:nwse-resize;display:none;touch-action:none}" +
     "html.m2e-on [data-m2s]{outline:2px solid #2457B7 !important;outline-offset:2px;background-color:rgba(36,87,183,.08) !important}" +
     "html.m2e-noselect,html.m2e-noselect *{user-select:none !important}" +
@@ -931,11 +1056,14 @@
     }
     return cur;
   }
+  /* 이름이 여러 조각(번호 + 글)이면 조각마다 공개 글인지 봄 */
+  function noteLab(x, el) { if (x) labOf[x] = { priv: privIn(el), p: /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(button|submit)$/.test(el.type) ? [x === el.tagName.toLowerCase() ? "" : x] : piecesOf(el, "") }; return x; }
   function labelOf(el) {
     var row = el.closest(".qline,.qb,.dwrap,.hv,tr,li,.row") || el.parentElement, lab = null;
     [".qf", ".hk", ".dlab", ".q", "label", "th"].some(function (sq) { lab = row && row.querySelector(sq); return !!lab; });
-    var t = norm((el.getAttribute && el.getAttribute("placeholder")) || el.textContent || el.value || el.tagName.toLowerCase()).slice(0, 40);
-    return (lab && lab !== el && !el.contains(lab) ? norm(lab.getAttribute("data-m2o") || origText(lab)).slice(0, 30) + " · " : "") + t;   /* 줄 이름은 고치기 전 원래 글씨로 */
+    var val = /^(TEXTAREA|SELECT)$/.test(el.tagName) || (el.tagName === "INPUT" && !/^(button|submit)$/.test(el.type));   /* 적어 넣은 값은 이름으로 쓰지 않음 */
+    var t = norm((el.getAttribute && el.getAttribute("placeholder")) || (val ? el.getAttribute("aria-label") : el.textContent || el.value) || el.tagName.toLowerCase()).slice(0, 40);
+    return (lab && lab !== el && !el.contains(lab) ? noteLab(norm(lab.getAttribute("data-m2o") || origText(lab)).slice(0, 30), lab) + " · " : "") + noteLab(t, el);   /* 줄 이름은 고치기 전 원래 글씨로 */
   }
   function applyPos(force) {
     var want = {};
@@ -948,7 +1076,7 @@
     keys.forEach(function (k) {
       var el = resolve(k.slice(2)); if (!el) return;
       var o = edits[k] && edits[k].orig;   /* 줄 이름이 다르면 다른 자리 → 입히지 않음 */
-      if (o && o.indexOf(" · ") > 0 && !/^\[시험\]/.test(o) && labelOf(el).split(" · ")[0] !== o.split(" · ")[0]) return;
+      if (o && o.indexOf(" · ") > 0 && o.indexOf(ANON + " · ") !== 0 && !/^\[시험\]/.test(o) && labelOf(el).split(" · ")[0] !== o.split(" · ")[0]) return;
       var h = hash(k), cur = el.getAttribute("data-m2q");
       el.setAttribute("data-m2q", cur ? (cur.split(" ").indexOf(h) >= 0 ? cur : cur + " " + h) : h);
       posTagged.push(el);
@@ -959,6 +1087,7 @@
     return list.map(function (x) { var on = String(cur == null ? "" : cur) === String(x[1]); return '<button type="button" class="m2e-s' + (on ? " on" : "") + '" data-m2pp="' + name + '" data-v="' + esc(x[1]) + '">' + esc(x[0]) + "</button>"; }).join("");
   }
   async function saveRow(key, kind, orig, props) {
+    await loadSrc(); if (kind === "pos") orig = safeLabel(orig);
     took(await bg("save", { ekey: key, kind: kind, orig: String(orig || "").slice(0, 2000), props: props }));
   }
   async function undoRow(key) {
@@ -974,7 +1103,7 @@
 
   /* 크기를 바꿀 수 있는 것: 입력 칸 · 선택 상자 · 단추 · 단추 안 테두리 칸(두 겹 칸 안쪽) */
   function resizable(el) {
-    if (!el || el.nodeType !== 1 || mine(el)) return false;
+    if (!el || el.nodeType !== 1 || mine(el) || priv(el)) return false;
     var t = el.tagName;
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(t)) return !/^(hidden|radio|checkbox|file|range)$/.test(el.type);
     if (t === "BUTTON" || el.getAttribute("role") === "button") return !el.hasAttribute("data-tdk");
@@ -985,7 +1114,7 @@
   function resTarget(t) { for (var x = t; x && x !== document.body && x.nodeType === 1; x = x.parentElement) { if (mine(x)) return null; if (resizable(x)) return x; } return null; }
   function selTarget(t) { if (typing(t)) return null; if (ROOTSEL) { if (!rootEls().some(function (rr) { return rr.contains(t); })) return null; } return resTarget(t) || (t.closest && t.closest("[data-m2c]")) || null; }
   function iconOf(t) {
-    if (!t || t.nodeType !== 1 || !/^(I|SPAN|EM|B)$/.test(t.tagName) || t.children.length) return null;
+    if (!t || t.nodeType !== 1 || priv(t) || !/^(I|SPAN|EM|B)$/.test(t.tagName) || t.children.length) return null;
     if (!t.closest("button,[role=button],label")) return null;
     var tx = (t.textContent || "").trim();
     return tx && tx.length <= 6 && !/[0-9A-Za-z가-힣]/.test(tx) ? t : null;
@@ -1170,6 +1299,6 @@
   document.addEventListener("pointercancel", mqEnd, true);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !dlg && !listOpen) { if (icp && icp.style.display === "flex") closeIcon(); else if (sel.length) clearSel(); } });
 
-  window.M2Edit = { mon: 1, page: PAGE, reload: loadFresh, recheck: checkAdmin, _scan: scan, _edits: function () { return edits; } };
+  window.M2Edit = { mon: 1, page: PAGE, reload: loadFresh, recheck: checkAdmin, _scan: scan, _edits: function () { return edits; }, _pub: isPublic, _src: loadSrc, _guard: guard };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
