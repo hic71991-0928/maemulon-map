@@ -1,7 +1,8 @@
 /* 매물ON 관리자 편집 모드 (m2edit-mon.js · v2.365 매물on-29 · 12-20 사장님 「매물ON에도 편집 화면 넣어줘」)
-   6070 의 /_myall2/m2edit.js (v2.3) 를 그대로 옮기고, 저장하는 곳만 매물ON 창고로 바꿨다.
+   v2.386 (12-21 사장님 「글씨 굵게, 테두리 굵게」): 6070 m2edit.js v2.5 의 변경분(글씨 굵기·테두리 굵기 줄, 창 폭 580, 편집 중 클릭을 앱보다 먼저 받기)을 합침
+   6070 의 /_myall2/m2edit.js (v2.3, 지금은 v2.5까지) 를 그대로 옮기고, 저장하는 곳만 매물ON 창고로 바꿨다.
    의도 글 docs/intent/관리자편집모드_v1.0.md 맨 아래 「12-20 아침 사장님」
-   다시 만들기: python -I m2edit-mon_만들기.py ../첫화면/public/_myall2/m2edit.js m2edit-mon.js
+   다시 만들지 말 것(v2.370~v2.374에 손으로 더한 것이 빠짐). 6070 새 변경분은 git merge-file 로 세 갈래 합치기: m2edit-mon.js ← 6070 앞 판 → 6070 새 판
 
    붙이는 법 (확장 화면 html 맨 아래):
      <script src="m2edit-mon.js" data-page="mon_list" data-name="매물ON 목록 창"></script>
@@ -56,6 +57,8 @@
   var GAPS = [["없음", "0"], ["반 줄", "0.5em"], ["한 줄", "1em"], ["한 줄 반", "1.5em"], ["두 줄", "2em"]];
   var LINES = [["120%", "1.2"], ["140%", "1.4"], ["160%", "1.6"], ["180%", "1.8"]];
   var BTNS = [["작게", 28], ["보통", 32], ["크게", 36], ["아주 크게", 40]];
+  var WTS = [["보통", 400], ["굵게", 700], ["아주 굵게", 900]];                 /* v2.5 글씨 굵기 */
+  var BWS = [["없음", 0], ["1", 1], ["2", 2], ["3", 3]];                        /* v2.5 단추 테두리 굵기(px) */
   var KIND = { title: "큰 제목", sub: "소제목", help: "☞. 도움말", ph: "입력 안내 글", btn: "단추", part: "색 글씨 부분", pos: "자리 하나" };
 
   /* ── 상태 ── */
@@ -229,6 +232,8 @@
     if (p.gap != null && inList(p.gap, GAPS)) o.gap = String(p.gap);
     if (p.line != null && inList(p.line, LINES)) o.line = String(p.line);
     if (p.bsize != null && inList(p.bsize, BTNS)) o.bsize = Number(p.bsize);
+    if (p.wt != null && inList(p.wt, WTS)) o.wt = Number(p.wt);
+    if (p.bw != null && inList(p.bw, BWS)) o.bw = Number(p.bw);
     return o;
   }
   function cssFor(h, kind, p) {
@@ -237,6 +242,11 @@
     if (p.color) any.push(sel + ph + "{color:" + p.color + " !important}");
     if (p.bg && kind === "btn") any.push(sel + "{background:" + p.bg + " !important}");
     if (p.size) pc.push(sel + ph + "{font-size:" + p.size + "px !important}");
+    var no = ":not(#m2e-0)", hi = sel + no + no + no, lo = sel + no + no;   /* v2.5: 앱이 !important 로 정한 테두리·굵기보다 앞서게 */
+    if (p.wt) any.push(hi + ph + (kind === "btn" ? "," + lo + " *" : "") + "{font-weight:" + p.wt + " !important" + (p.wt === 900 ? ";-webkit-text-stroke:.35px currentColor" : "") + "}");   /* 맑은 고딕은 700까지뿐 → 아주 굵게는 글자 선을 조금 더 */
+    /* 테두리는 단추 안쪽으로 그림 → 굵게 해도 단추 크기·옆 자리가 그대로 (색·원래 그림자는 tagBorder 가 잰 값) */
+    if (p.bw === 0 && kind === "btn") any.push(hi + "{border-color:transparent !important}");
+    if (p.bw && kind === "btn") any.push(hi + "[data-m2bt]{border-color:var(--m2bc) !important;box-shadow:inset 0 0 0 var(--m2bi) var(--m2bc),var(--m2bs) !important}" + hi + '[data-m2bt="thin"]{border-width:' + p.bw + "px !important}");
     if (p.gap != null && p.gap !== "") pc.push(sel + "{margin-top:" + p.gap + " !important}");
     if (p.line) pc.push(sel + "{line-height:" + p.line + " !important}");
     if (p.bsize && kind === "btn") pc.push(sel + "{height:auto !important;min-height:" + p.bsize + "px !important;padding-left:" + Math.round(p.bsize / 2.7) + "px !important;padding-right:" + Math.round(p.bsize / 2.7) + "px !important}");
@@ -272,6 +282,22 @@
     if (el.tagName === "INPUT") { if (el.value !== orig) el.value = orig; return; }
     if (el.__m2save) { el.__m2save.forEach(function (x) { x[0].nodeValue = x[1]; }); el.__m2save = null; }
   }
+  /* v2.5 테두리 굵기: 원래 테두리 색·굵기·그림자를 재어 둠. 테두리가 없거나 바탕과 같은 색이라 안 보이면 글자 색으로 */
+  function clear0(c) { return !c || c === "transparent" || /^rgba\(.*,\s*0\)$|\/\s*0\)$/.test(c); }
+  function tagBorder(el, bw) {
+    if (!bw) { if (el.hasAttribute("data-m2bt")) { el.removeAttribute("data-m2bt"); ["--m2bc", "--m2bi", "--m2bs"].forEach(function (k) { el.style.removeProperty(k); }); el.__m2bs = null; } return; }
+    if (el.hasAttribute("data-m2bt") && el.style.getPropertyValue("--m2bc")) {
+      if (editOn && el.matches(":hover")) return;   /* 편집 중 마우스를 올린 바탕 색은 재지 않음 */
+    }
+    var tr = el.style.getPropertyValue("transition"), tp = el.style.getPropertyPriority("transition");
+    el.style.setProperty("transition", "none", "important"); el.removeAttribute("data-m2bt");
+    var cs = getComputedStyle(el), w = cs.borderTopStyle === "none" ? 0 : parseFloat(cs.borderTopWidth) || 0, c = cs.borderTopColor;
+    if (!w || clear0(c) || c === cs.backgroundColor) c = cs.color;
+    var sh = cs.boxShadow; if (!sh || sh === "none") sh = "0 0 0 0 transparent";
+    el.style.setProperty("--m2bc", c); el.style.setProperty("--m2bi", Math.max(0, bw - w) + "px"); el.style.setProperty("--m2bs", sh);
+    el.setAttribute("data-m2bt", w > bw ? "thin" : "on"); void cs.borderTopColor;
+    if (tr) el.style.setProperty("transition", tr, tp); else el.style.removeProperty("transition");
+  }
   var applying = false;
   function apply() {
     if (applying) return; applying = true;
@@ -281,6 +307,7 @@
       var els = scan();
       for (var i = 0; i < els.length; i++) {
         var el = els[i], key = el.__m2key, e = edits[key], kind = el.getAttribute("data-m2c");
+        if (kind === "btn") tagBorder(el, safe(dlg && dlg.key === key ? dlg.draft : (e && e.props)).bw);
         var mineD = dlg && dlg.key === key, want = mineD ? dlg.draft.text : (e && e.props && e.props.text);
         var wantP = mineD ? dlg.draft.parts : (e && e.props && Array.isArray(e.props.parts) ? e.props.parts : null);
         var otext = editText(el, kind);
@@ -415,19 +442,30 @@
     if (bar) drawBar();
   }
 
+  /* v2.386: 꺼진(흐린) 단추([목록] 지금 화면 · 삭제 창 [삭제])는 크롬이 클릭을 알려 주지 않음 → 편집 중에만 클릭을 지나가게 하고(아래 CSS) 그 자리의 꺼진 단추를 찾음 */
+  function offAt(e) {
+    if (e.clientX == null) return null;
+    var t = e.target, L = t && t.querySelectorAll ? t.querySelectorAll("button[data-m2c]:disabled,input[data-m2c]:disabled") : [];
+    for (var i = 0; i < L.length; i++) { var r = L[i].getBoundingClientRect(); if (r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom && !mine(L[i]) && !typing(L[i])) return L[i]; }
+    return null;
+  }
   /* 편집 중에는 점선 글씨 클릭 = 수정 창 (앱 단추가 움직이지 않게 먼저 가로챔) */
   function hit(e) {
     if (!editOn || dlg || mine(e.target) || typing(e.target)) return null;
-    var el = e.target.closest && e.target.closest("[data-m2c]");
+    var el = e.target.closest && e.target.closest("[data-m2c]"), off = offAt(e);
+    if (off) return off;
     return el && !mine(el) ? el : null;
   }
+  /* v2.5: 편집 중 클릭은 앱보다 먼저 받음 — 첫 화면은 앱이 단추 클릭을 먼저 가져가 메뉴·앱이 열리고 수정 창이 안 떴음.
+     앱이 window 에서 받는 화면(첫 화면)은 머리에 한 줄(__m2eEarly)을 두어 그 자리를 씀 */
+  function early(ev, fn) { if (window.__m2eEarly && window.__m2eEarly[ev] !== undefined) window.__m2eEarly[ev] = fn; else window.addEventListener(ev, fn, true); }
   ["pointerdown", "mousedown", "pointerup", "mouseup", "focusin"].forEach(function (ev) {
-    document.addEventListener(ev, function (e) { if (hit(e)) { e.preventDefault(); e.stopPropagation(); } }, true);
+    early(ev, function (e) { if (hit(e)) { if (ev === "pointerdown") mqDown(e); else if (ev === "pointerup") mqEnd(e); /* 네모 선택은 점선 글씨 위에서 시작·끝나도 됨 */ e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); } });
   });
-  document.addEventListener("click", function (e) {
+  early("click", function (e) {
     if (editOn && !dlg && !mine(e.target)) {
       if (eatNext && Date.now() - eatNext < 700) { eatNext = 0; e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); return; }
-      if (e.shiftKey) { var tg = selTarget(e.target); if (tg) { e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); toggleSel(tg); return; } }
+      if (e.shiftKey) { var tg = selTarget(offAt(e) || e.target); if (tg) { e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); toggleSel(tg); return; } }
       var ic = iconOf(e.target);
       if (ic) { e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); openIcon(ic); return; }
     }
@@ -435,7 +473,7 @@
     e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation();
     if (el.blur) el.blur();
     openDlg(el);
-  }, true);
+  });
 
   /* ── 5. 편집 창 (정중앙 · [되돌리기] 왼쪽 아래 · [닫기][저장] 오른쪽 아래) ── */
   var mask = null, box = null;
@@ -459,7 +497,9 @@
     h += '<div class="m2e-h">글자 색</div><div class="m2e-row">' + swatches("color", COLORS, d.color) + "</div>";
     if (k === "btn") h += '<div class="m2e-h">단추 바탕 색</div><div class="m2e-row">' + swatches("bg", BGS, d.bg) + "</div>";
     h += '<div class="m2e-h">글씨 크기</div><div class="m2e-row">' + steps("size", [["원래", ""]].concat(sizes), d.size) + "</div>";
+    h += '<div class="m2e-h">글씨 굵기</div><div class="m2e-row">' + steps("wt", [["원래", ""]].concat(WTS), d.wt) + "</div>";
     if (k === "btn") h += '<div class="m2e-h">단추 크기 (높이)</div><div class="m2e-row">' + steps("bsize", [["원래", ""]].concat(BTNS), d.bsize) + "</div>";
+    if (k === "btn") h += '<div class="m2e-h">테두리 굵기</div><div class="m2e-row">' + steps("bw", [["원래", ""]].concat(BWS), d.bw) + "</div>";
     if (dlg.pkey) {
       var pd = dlg.pdraft || {};
       h += '<div class="m2e-h">이 단추 하나만 (PC 화면)</div><div class="m2e-sub">안쪽 여백</div><div class="m2e-row">' + psteps("pl", [["원래", ""], ["좁게 4", "4"], ["보통 8", "8"], ["넓게 12", "12"], ["아주 넓게 16", "16"]], pd.pl) + "</div>";
@@ -503,7 +543,7 @@
       var pp = e.target.closest("[data-m2pp]");
       if (pp && dlg) { var pn = pp.getAttribute("data-m2pp"), pv = pp.getAttribute("data-v"); dlg.pdraft = Object.assign({}, dlg.pdraft || {}); if (pv === "") delete dlg.pdraft[pn]; else dlg.pdraft[pn] = Number(pv); if (pn === "pl") { if (pv === "") delete dlg.pdraft.pr; else dlg.pdraft.pr = Number(pv); } keepText(); posPrev = {}; posPrev[dlg.pkey] = dlg.pdraft; applyPos(true); draw(); return; }
       var p = e.target.closest("[data-m2p]");
-      if (p) { var name = p.getAttribute("data-m2p"), v = p.getAttribute("data-v"); dlg.draft[name] = v === "" ? null : (name === "size" || name === "bsize" ? Number(v) : v); dlg.warned = false; keepText(); draw(); return; }
+      if (p) { var name = p.getAttribute("data-m2p"), v = p.getAttribute("data-v"); dlg.draft[name] = v === "" ? null : (/^(size|bsize|wt|bw)$/.test(name) ? Number(v) : v); dlg.warned = false; keepText(); draw(); return; }
       var a = e.target.closest("[data-m2a]"); if (!a) return;
       var act = a.getAttribute("data-m2a");
       if (act === "close") closeDlg(); else if (act === "save") save(); else if (act === "undo") undo();
@@ -531,7 +571,7 @@
     var key = el.__m2key, kind = el.getAttribute("data-m2c"), saved = edits[key];
     var props = saved && saved.props ? saved.props : {};
     dlg = { el: el, key: key, kind: kind, orig: el.__m2orig, otext: editText(el, kind), segs: kind === "ph" ? null : segsOf(el), draft: {
-      parts: Array.isArray(props.parts) ? props.parts.slice() : null, text: props.text != null ? props.text : null, color: props.color || null, bg: props.bg || null, size: props.size || null, gap: props.gap != null ? props.gap : null, line: props.line || null, bsize: props.bsize || null } };
+      parts: Array.isArray(props.parts) ? props.parts.slice() : null, text: props.text != null ? props.text : null, color: props.color || null, bg: props.bg || null, size: props.size || null, gap: props.gap != null ? props.gap : null, line: props.line || null, bsize: props.bsize || null, wt: props.wt || null, bw: props.bw != null ? props.bw : null } };
     var bEl = kind === "btn" ? el : el.closest("button,[role=button]");   /* 단추 안 글씨를 클릭해도 그 단추 하나의 여백·간격 */
     if (bEl && !mine(bEl)) { var pk = posKey(bEl); if (pk) { dlg.pkey = pk; dlg.plabel = labelOf(bEl); dlg.pdraft = Object.assign({}, edits[pk] && edits[pk].props || {}); } }
     if (dlg.segs && dlg.draft.text != null && !dlg.draft.parts) {   /* v1.0에서 한 칸으로 저장한 글: 보이는 그대로 칸에 */
@@ -576,7 +616,7 @@
     return out;
   }
   function cleanProps(d) {
-    var p = {}; ["text", "color", "bg", "size", "gap", "line", "bsize"].forEach(function (k) { if (d[k] != null && d[k] !== "") p[k] = d[k]; });
+    var p = {}; ["text", "color", "bg", "size", "gap", "line", "bsize", "wt", "bw"].forEach(function (k) { if (d[k] != null && d[k] !== "") p[k] = d[k]; });
     if (Array.isArray(d.parts) && d.parts.length) { p.parts = d.parts.slice(0, 30).map(function (x) { return String(x).slice(0, 2000); }); delete p.text; }
     return p;
   }
@@ -623,6 +663,8 @@
     if (p.bg) a.push("바탕 " + (BGS.filter(function (c) { return c[1] === p.bg; })[0] || [p.bg])[0]);
     if (p.size) a.push("크기 " + p.size);
     if (p.bsize) a.push("단추 높이 " + p.bsize);
+    if (p.wt) a.push("글씨 굵기 " + (WTS.filter(function (g) { return g[1] === Number(p.wt); })[0] || [p.wt])[0]);
+    if (p.bw != null) a.push("테두리 굵기 " + (BWS.filter(function (g) { return g[1] === Number(p.bw); })[0] || [p.bw])[0]);
     if (p.gap != null) a.push("위 여백 " + (GAPS.filter(function (g) { return g[1] === p.gap; })[0] || [p.gap])[0]);
     if (p.line) a.push("줄 간격 " + Math.round(p.line * 100) + "%");
     return a.join(" · ");
@@ -671,9 +713,10 @@
     ".m2e-b.m2e-main{background:#3F5139;border-color:#3F5139;color:#fff}.m2e-b.m2e-main:hover{background:#2F3F2A}" +
     ".m2e-bar .m2e-b{box-shadow:0 2px 8px rgba(0,0,0,.18)}.m2e-bar.on .m2e-main{background:#E0701E;border-color:#E0701E;font-weight:700;text-shadow:0 1px 1px rgba(90,40,0,.35)}" +
     "html.m2e-on [data-m2c]{outline:2px dashed #E0701E !important;outline-offset:2px;cursor:pointer !important}" +
+    "html.m2e-on button[data-m2c]:disabled,html.m2e-on input[data-m2c]:disabled{pointer-events:none !important}" +
     "html.m2e-on [data-m2c]:hover{outline-style:solid !important;background-color:rgba(224,112,30,.08)}" +
     ".m2e-mask{position:fixed;inset:0;z-index:" + (Z + 1) + ";background:rgba(26,30,35,.28);display:none}.m2e-mask.show{display:block}" +
-    ".m2e-dlg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:" + (Z + 2) + ";display:none;width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:#FFFEFB;border:1px solid #9CA690;border-radius:12px;box-shadow:0 10px 32px rgba(0,0,0,.25);font-family:Pretendard,'Malgun Gothic',sans-serif;color:#1A1E23;text-align:left;line-height:1.45}" +
+    ".m2e-dlg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:" + (Z + 2) + ";display:none;width:min(580px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:#FFFEFB;border:1px solid #9CA690;border-radius:12px;box-shadow:0 10px 32px rgba(0,0,0,.25);font-family:Pretendard,'Malgun Gothic',sans-serif;color:#1A1E23;text-align:left;line-height:1.45}" +
     ".m2e-dlg.show{display:block}.m2e-dlg.list{width:min(800px,calc(100vw - 24px))}" +
     ".m2e-hd{display:flex;align-items:center;justify-content:space-between;height:44px;padding:0 8px 0 18px;background:#E2E6D3;border-radius:12px 12px 0 0;font-size:17.5px;font-weight:600;cursor:move;user-select:none}" +
     ".m2e-x{width:32px;height:32px;border:0;background:none;font-size:24px;line-height:1;color:#3C4450;cursor:pointer;border-radius:6px}.m2e-x:hover{background:#D3D9C2}" +
@@ -710,6 +753,10 @@
       if (applying) return;
       for (var i = 0; i < ms.length; i++) { var t = ms[i].target; if (!mine(t.nodeType === 1 ? t : t.parentElement)) { later(); return; } }
     }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["placeholder"] });
+    /* v2.5 선택됨/안 됨처럼 색만 바뀐 단추(글자는 그대로)는 위 감시에 안 걸림 → 클릭 뒤 테두리 색을 다시 잼 */
+    window.addEventListener("click", function () { if (document.querySelector("[data-m2bt]")) { later(); setTimeout(later, 350); } }, true);
+    /* 마우스를 올렸을 때 색이 저장되어 남지 않게, 벗어나면 다시 잼 */
+    document.addEventListener("pointerout", function (e) { var b = e.target.closest && e.target.closest("[data-m2bt]"); if (b && !(e.relatedTarget && b.contains(e.relatedTarget))) { later(); setTimeout(later, 350); } }, true);
     checkAdmin();
     window.addEventListener("resize", function () { drawBar(); });
     window.addEventListener("storage", function (e) { if (e.key === CACHE) loadCache(); });
@@ -874,7 +921,7 @@
   document.addEventListener("pointermove", function (e) {
     if (!editOn || dlg || rs || mq) return;
     if (mine(e.target)) return;
-    var t = resTarget(e.target);
+    var off = offAt(e), t = off ? resTarget(off) : resTarget(e.target);   /* v2.386: 꺼진 단추도 크기 손잡이 */
     if (t) { hoverEl = t; placeHandle(t); } else if (hoverEl) hideHandle();
   }, true);
   window.addEventListener("scroll", function () { if (hoverEl && !rs) placeHandle(hoverEl); }, true);
@@ -965,11 +1012,12 @@
     } catch (er) { toast("☞. " + (er.message || "저장하지 못했습니다.")); applyPos(true); }
   }
   /* 마우스로 네모 그려 선택 */
-  document.addEventListener("pointerdown", function (e) {
+  function mqDown(e) {
     if (!editOn || dlg || e.button !== 0 || mine(e.target) || typing(e.target) || (e.target.closest && e.target.closest("[data-tdk]"))) return;
     if (eatNext && Date.now() - eatNext > 50) eatNext = 0;
     mq = { x: e.clientX, y: e.clientY, on: false, id: e.pointerId, shift: e.shiftKey };
-  }, true);
+  }
+  document.addEventListener("pointerdown", mqDown, true);
   document.addEventListener("pointermove", function (e) {
     if (!mq || e.pointerId !== mq.id) return;
     if (!mq.on) { if (Math.abs(e.clientX - mq.x) + Math.abs(e.clientY - mq.y) < 10) return; mq.on = true; mq.box = document.createElement("div"); mq.box.className = "m2e-ui m2e-mq"; document.body.appendChild(mq.box); document.documentElement.classList.add("m2e-noselect"); hideHandle(); }
