@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="robots" content="noindex" />
+<title>매물on 목록 로드뷰</title>
+<!-- 매물ON v2.403 (roadview-list2.html): 빠르게 — 한 번에 여러 장(run, 처음 5), 보이는 줄 다음 줄도 미리(pre), 한 번 그린 것과 로드뷰 번호는 창을 닫을 때까지 메모리에만 둠(그림은 저장하지 않음, 카카오 운영정책 5조 20호·데브톡 panoId 답변).
+     v2.325 목록의 사진 칸 위에 겹쳐 놓는 투명한 쪽. 카카오 지도를 한 번만 부르고, 화면에 보이는 줄의 로드뷰만 그린다.
+     실시간으로 보여 준다. v2.364부터 수정 창에서 저장한 방향(v)이 오면 그 방향으로 그린다. 받는 것은 좌표와 놓을 자리뿐(매물 내용은 받지 않음). -->
+<style>
+  html, body { margin: 0; overflow: hidden; background: transparent; }
+  .t { position: absolute; overflow: hidden; border-radius: 4px; visibility: hidden; }
+  .t.on { visibility: visible; background: #e9ece2; }
+  .t > div { width: 400%; height: 400%; transform: scale(.25); transform-origin: 0 0; }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  var KAKAO_JS_KEY = "04fee5ca8c58b6d47d78a373007e8854";
+  var q = /[?&]run=(\d+)/.exec(location.search), RUN = Math.min(8, Math.max(1, q ? +q[1] : 5)), MAX = 150;   // 한 번에 부르는 수, 그려 두는 수
+  var T = {}, NONE = {}, BAD = {}, PANO = {}, want = [], busy = 0, client = null, ready = false;   // PANO = 자리 → 로드뷰 번호(이 창을 닫으면 사라짐)
+  if (parent === window) return;
+  window.addEventListener("message", function (e) {
+    var m = e.data && e.data.maemulonRvList;
+    if (e.source !== parent || !Array.isArray(m)) return;
+    want = m.slice(0, 120).filter(function (x) { return x && isFinite(x.lat) && isFinite(x.lng); }).map(function (x) { var v = x.v && isFinite(x.v.pan) && isFinite(x.v.tilt) ? { pano: parseInt(x.v.pano, 10), pan: +x.v.pan, tilt: +x.v.tilt, zoom: isFinite(x.v.zoom) ? +x.v.zoom : -3 } : null; return { pre: !!x.pre, k: x.lat.toFixed(6) + "," + x.lng.toFixed(6) + "#" + x.n + (v ? "@" + v.pano + "/" + v.pan + "/" + v.tilt + "/" + v.zoom : ""), p: x.lat.toFixed(6) + "," + x.lng.toFixed(6), lat: +x.lat, lng: +x.lng, x: +x.x, y: +x.y, w: +x.w, h: +x.h, v: v }; });
+    var on = {}; want.forEach(function (w) { on[w.k] = w; });
+    Object.keys(T).forEach(function (k) { if (on[k]) place(T[k], on[k]); else T[k].el.className = "t"; });
+    trim(on); if (want.length) load(); pump();
+  });
+  function place(t, w) { var s = t.el.style; s.left = w.x + "px"; s.top = w.y + "px"; s.width = w.w + "px"; s.height = w.h + "px"; t.at = Date.now(); t.el.className = t.ok ? "t on" : "t"; }
+  function trim(on) { var K = Object.keys(T).filter(function (k) { return !on[k] && !T[k].run; }).sort(function (a, b) { return T[a].at - T[b].at; }); while (Object.keys(T).length > MAX && K.length) { var k = K.shift(); T[k].el.remove(); delete T[k]; } }
+  function load() {
+    if (load.did) return; load.did = true;
+    var s = document.createElement("script"); s.src = "https://dapi.kakao.com/v2/maps/sdk.js?appkey=" + KAKAO_JS_KEY + "&autoload=false";
+    s.onerror = function () { s.remove(); setTimeout(function () { load.did = false; }, 30000); };
+    s.onload = function () { kakao.maps.load(function () { client = new kakao.maps.RoadviewClient(); ready = true; pump(); }); };
+    document.head.appendChild(s);
+  }
+  function pump() {
+    if (!ready) return;
+    while (busy < RUN) {
+      var c = want.filter(function (x) { return !T[x.k] && !(NONE[x.p] > Date.now()) && !(BAD[x.p] > 2); });
+      var w = c.filter(function (x) { return !x.pre; })[0] || c[0];   // 보이는 줄 먼저, 그다음 미리 받을 줄
+      if (!w) return; draw(w);
+    }
+  }
+  function draw(w) {
+    var t = T[w.k] = { el: document.createElement("div"), ok: false, run: true, at: Date.now() }, inner = document.createElement("div"), done = false; busy++;
+    t.el.appendChild(inner); place(t, w); document.body.appendChild(t.el);
+    function end(ok) { if (done) { if (ok && T[w.k] === t) show(); return; } done = true; busy--; t.run = false; if (ok) show(); else { t.el.remove(); if (T[w.k] === t) delete T[w.k]; } pump(); }
+    function show() { t.ok = true; var now = want.filter(function (x) { return x.k === w.k; })[0]; if (now) place(t, now); }
+    setTimeout(function () { if (!done) { done = true; busy--; t.run = false; pump(); } }, 8000); setTimeout(function () { if (!t.ok && T[w.k] === t) { BAD[w.p] = (BAD[w.p] || 0) + 1; t.el.remove(); delete T[w.k]; pump(); } }, 60000);   // 늦으면 다음 줄부터, 늦게 와도 보여 줌
+    var pos = new kakao.maps.LatLng(w.lat, w.lng);
+    var withId = function (id) {
+      if (id) PANO[w.p] = id;
+      if (!id) { NONE[w.p] = Date.now() + 600000; end(false); if (T[w.k] === t) { t.el.remove(); delete T[w.k]; } return; }
+      try {
+        var rv = new kakao.maps.Roadview(inner); rv.setPanoId(id, pos);
+        kakao.maps.event.addListener(rv, "init", function () {
+          if (w.v) { rv.setViewpoint({ pan: w.v.pan, tilt: w.v.tilt, zoom: w.v.zoom }); end(true); return; }   // v2.364: 수정 창에서 저장한 방향
+          // 건물 쪽을 바라보게 돌린다
+          var p = rv.getPosition(), R = Math.PI / 180, a = p.getLat() * R, b = w.lat * R, d = (w.lng - p.getLng()) * R;
+          rv.setViewpoint({ pan: (Math.atan2(Math.sin(d) * Math.cos(b), Math.cos(a) * Math.sin(b) - Math.sin(a) * Math.cos(b) * Math.cos(d)) / R + 360) % 360, tilt: 0, zoom: -3 });
+          end(true);
+        });
+      } catch (x) { BAD[w.p] = (BAD[w.p] || 0) + 1; end(false); }
+    };
+    if (w.v && w.v.pano > 0) withId(w.v.pano); else if (PANO[w.p]) withId(PANO[w.p]); else client.getNearestPanoId(pos, 50, withId);
+  }
+  parent.postMessage({ maemulonRvList: "ready" }, "*");
+})();
+</script>
+</body>
+</html>
